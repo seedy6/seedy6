@@ -91,8 +91,10 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Brought to the front because the Fire Stick woke up: nobody pressed Home, so the waiting
-        // screen must stay (a Home press on it starts the intro).
-        if (intent.getStringExtra(EXTRA_REASON) == REASON_WAKE) return
+        // screen must stay (a Home press on it starts the intro). The same for the second arrival
+        // of one press. No reason at all is the app's own icon.
+        val reason = intent.getStringExtra(EXTRA_REASON)
+        if (reason != null && reason != REASON_HOME) return
         js("window.onHomePressed && onHomePressed()")
     }
 
@@ -116,6 +118,7 @@ class MainActivity : Activity() {
         const val EXTRA_REASON = "reason"
         const val REASON_WAKE = "wake"
         const val REASON_HOME = "home"
+        const val REASON_REPEAT = "repeat"
     }
 
     override fun onDestroy() {

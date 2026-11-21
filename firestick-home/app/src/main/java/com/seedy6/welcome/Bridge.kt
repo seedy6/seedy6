@@ -51,7 +51,7 @@ class Bridge(private val activity: MainActivity) {
         return true
     }
 
-    /** Go to Amazon's own home screen, pausing the Home-button redirect until Welcome Home is opened again. */
+    /** Go to Amazon's own home screen, pausing the Home-button redirect until Home is pressed (or Welcome Home is opened). */
     @JavascriptInterface
     fun openFireTvHome(): Boolean {
         val intent = STOCK_LAUNCHERS.asSequence()
@@ -76,7 +76,8 @@ class Bridge(private val activity: MainActivity) {
             " · can repair itself: " + yes(HomeSwitch.canSwitchOn(activity)) + "\n" +
             "Last start-up: " + HomePrefs.lastTime(activity, "boot") +
             " · last wake: " + HomePrefs.lastTime(activity, "wake") + "\n" +
-            "Last Home press caught: " + HomePrefs.lastTime(activity, "redirect") +
+            "Last Home key heard: " + HomePrefs.lastTime(activity, "homekey") +
+            " · last Fire TV home caught: " + HomePrefs.lastTime(activity, "redirect") +
             " · last repair: " + HomePrefs.lastTime(activity, "repair")
     }
 
