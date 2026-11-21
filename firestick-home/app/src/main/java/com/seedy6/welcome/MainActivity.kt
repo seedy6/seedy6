@@ -54,6 +54,7 @@ class MainActivity : Activity() {
         setContentView(web)
         web.loadUrl(updater.pageUrl())
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        KeepOnJob.schedule(this)
         web.requestFocus()
     }
 
@@ -89,6 +90,9 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Brought to the front because the Fire Stick woke up: nobody pressed Home, so the waiting
+        // screen must stay (a Home press on it starts the intro).
+        if (intent.getStringExtra(EXTRA_REASON) == REASON_WAKE) return
         js("window.onHomePressed && onHomePressed()")
     }
 
@@ -106,6 +110,12 @@ class MainActivity : Activity() {
 
     fun js(code: String) {
         web.post { web.evaluateJavascript(code, null) }
+    }
+
+    companion object {
+        const val EXTRA_REASON = "reason"
+        const val REASON_WAKE = "wake"
+        const val REASON_HOME = "home"
     }
 
     override fun onDestroy() {

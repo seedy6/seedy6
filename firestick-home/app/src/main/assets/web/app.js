@@ -54,12 +54,13 @@
     Ambient.start(theme);
   }
 
-  function toast(text) {
+  function toast(text, ms = 2200) {
     const t = $("toast");
     t.textContent = text;
+    t.classList.toggle("long", text.includes("\n"));
     t.classList.add("show");
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
+    toast.timer = setTimeout(() => t.classList.remove("show"), ms);
   }
 
   // ---------- Intro ----------
@@ -155,7 +156,13 @@
   };
   window.onUpdateError = (message) => toast("Update failed: " + message);
   window.onUpdateCheck = (result) => {
-    if (result === "none") toast("You're up to date");
+    if (result === "none") {
+      // Also say whether the parts that open Welcome Home (Home button, switch-on) are working.
+      let status = "";
+      try { status = typeof native.homeStatus === "function" ? native.homeStatus() : ""; } catch (e) {}
+      if (status) toast("You're up to date\n" + status, 20000);
+      else toast("You're up to date");
+    }
     else if (result === "error") toast("Couldn't check for updates. Check the internet connection.");
     else window.onUpdate(result);
   };
@@ -698,6 +705,7 @@
       openFireTvHome: () => true,
       checkForUpdates: () => setTimeout(() => window.onUpdateCheck("none"), 800),
       isHomeRedirectOn: () => true,
+      homeStatus: () => "Home button link: on · running: yes · can repair itself: yes\nLast start-up: Sat 21 Nov 09:14 · last wake: Sat 21 Nov 18:02\nLast Home press caught: Sat 21 Nov 18:20 · last repair: never",
       openAccessibilitySettings: () => true,
       deviceAddress: () => "192.168.0.15",
       enableHomeRedirect: () => false,

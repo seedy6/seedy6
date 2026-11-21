@@ -293,6 +293,7 @@ body.intro-on #home { opacity: 0; transform: translateY(18px); }
   transition: opacity 0.3s ease, transform 0.3s ease; pointer-events: none;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.long { background: #070b12; white-space: pre-line; text-align: center; font-size: 26px; letter-spacing: 0.04em; line-height: 1.5; width: max-content; max-width: 1700px; }
 
 /* ---------- Intro: shared ---------- */
 .intro { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; place-items: center; overflow: hidden; }

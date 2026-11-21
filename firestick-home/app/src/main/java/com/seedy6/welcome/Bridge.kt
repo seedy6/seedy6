@@ -67,6 +67,19 @@ class Bridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun isHomeRedirectOn(): Boolean = HomeSwitch.isOn(activity)
 
+    /** A few lines for the "Check for updates" tile: is each part that opens Welcome Home working, and when did it last run. */
+    @JavascriptInterface
+    fun homeStatus(): String {
+        val yes = { b: Boolean -> if (b) "yes" else "NO" }
+        return "Home button link: " + (if (HomeSwitch.isOn(activity)) "on" else "OFF") +
+            " · running: " + yes(HomeRedirectService.connected) +
+            " · can repair itself: " + yes(HomeSwitch.canSwitchOn(activity)) + "\n" +
+            "Last start-up: " + HomePrefs.lastTime(activity, "boot") +
+            " · last wake: " + HomePrefs.lastTime(activity, "wake") + "\n" +
+            "Last Home press caught: " + HomePrefs.lastTime(activity, "redirect") +
+            " · last repair: " + HomePrefs.lastTime(activity, "repair")
+    }
+
     /** Switch the redirect on, if WRITE_SECURE_SETTINGS has been granted over ADB. */
     @JavascriptInterface
     fun enableHomeRedirect(): Boolean = HomeSwitch.ensureOn(activity)
