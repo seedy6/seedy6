@@ -12,14 +12,20 @@ import java.util.Locale
 object HomePrefs {
     private const val FILE = "home"
     private const val PAUSED = "redirect_paused"
+    private const val PAUSED_AT = "redirect_paused_at"
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun isRedirectPaused(context: Context) = prefs(context).getBoolean(PAUSED, false)
 
     fun setRedirectPaused(context: Context, paused: Boolean) {
-        if (isRedirectPaused(context) != paused) prefs(context).edit().putBoolean(PAUSED, paused).apply()
+        if (isRedirectPaused(context) == paused) return
+        prefs(context).edit().putBoolean(PAUSED, paused).putLong(PAUSED_AT, System.currentTimeMillis()).apply()
     }
+
+    /** How long the pause has lasted, or 0 when there is none. */
+    fun pausedForMs(context: Context): Long =
+        if (isRedirectPaused(context)) System.currentTimeMillis() - prefs(context).getLong(PAUSED_AT, 0) else 0
 
     /** Remembers that [event] ("boot", "wake", "redirect", "connected", "repair") happened now. */
     fun note(context: Context, event: String) {

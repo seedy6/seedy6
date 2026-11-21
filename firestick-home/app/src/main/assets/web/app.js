@@ -543,7 +543,7 @@
     row.appendChild(utilTile("theme", "Theme", switchTheme));
     row.appendChild(utilTile("replay", "Replay intro", playIntro));
     row.appendChild(utilTile("firetv", "Fire TV home", () => {
-      if (native.openFireTvHome()) toast("Press Home to come back");
+      if (native.openFireTvHome()) toast("To come back: open Welcome Home, or any app and then Home", 6000);
       else toast("Couldn't find the Fire TV home screen");
     }));
     if (onDevice && !native.isHomeRedirectOn()) {
@@ -705,7 +705,7 @@
       openFireTvHome: () => true,
       checkForUpdates: () => setTimeout(() => window.onUpdateCheck("none"), 800),
       isHomeRedirectOn: () => true,
-      homeStatus: () => "Home button link: on · running: yes · can repair itself: yes\nLast start-up: Sat 21 Nov 09:14 · last wake: Sat 21 Nov 18:02\nHome key heard: never · Home signal heard: Sat 21 Nov 18:20\nFire TV home caught: Sat 21 Nov 18:20 · last repair: never",
+      homeStatus: () => "Home button link: on · running: yes · can repair itself: yes\nLast start-up: Sat 21 Nov 09:14 · last wake: Sat 21 Nov 18:02\nFire TV home caught: Sat 21 Nov 18:20 · last repair: never",
       openAccessibilitySettings: () => true,
       deviceAddress: () => "192.168.0.15",
       enableHomeRedirect: () => false,
