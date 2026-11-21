@@ -705,7 +705,7 @@
       openFireTvHome: () => true,
       checkForUpdates: () => setTimeout(() => window.onUpdateCheck("none"), 800),
       isHomeRedirectOn: () => true,
-      homeStatus: () => "Home button link: on · running: yes · can repair itself: yes\nLast start-up: Sat 21 Nov 09:14 · last wake: Sat 21 Nov 18:02\nLast Home key heard: Sat 21 Nov 18:20 · last Fire TV home caught: Sat 21 Nov 18:20 · last repair: never",
+      homeStatus: () => "Home button link: on · running: yes · can repair itself: yes\nLast start-up: Sat 21 Nov 09:14 · last wake: Sat 21 Nov 18:02\nHome key heard: never · Home signal heard: Sat 21 Nov 18:20\nFire TV home caught: Sat 21 Nov 18:20 · last repair: never",
       openAccessibilitySettings: () => true,
       deviceAddress: () => "192.168.0.15",
       enableHomeRedirect: () => false,

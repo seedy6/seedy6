@@ -21,8 +21,10 @@ import android.view.accessibility.AccessibilityEvent
  * Fire OS does not always show its launcher again at that moment, so the launcher alone is not a
  * reliable sign.
  *
- * And it hears the Home button itself (key filtering). A press of Home already on the Fire TV home
- * screen changes no window, so only the key says that the user wants to go back to Welcome Home.
+ * And it hears the Home button itself. A press of Home already on the Fire TV home screen changes
+ * no window, so only the press says that the user wants to go back to Welcome Home. Two signals are
+ * used, because Fire OS may keep either one to itself: the key (key filtering), and the
+ * "close system dialogs, reason homekey" broadcast that Android sends on every press of Home.
  */
 class HomeRedirectService : AccessibilityService() {
     private var wokeAt = 0L
@@ -40,10 +42,22 @@ class HomeRedirectService : AccessibilityService() {
         }
     }
 
+    private val homeSignal = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getStringExtra("reason") != "homekey") return // also sent for other system keys
+            HomePrefs.note(context, "homesignal")
+            homePressed()
+        }
+    }
+
     override fun onServiceConnected() {
         connected = true
         HomePrefs.note(this, "connected")
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
+        try {
+            @Suppress("DEPRECATION")
+            registerReceiver(homeSignal, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
+        } catch (e: RuntimeException) { /* this Fire OS refuses it: the other signals remain */ }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -62,15 +76,20 @@ class HomeRedirectService : AccessibilityService() {
         val shortPress = event.eventTime - event.downTime < LONG_PRESS_MS
         if (event.keyCode == KeyEvent.KEYCODE_HOME && event.action == KeyEvent.ACTION_UP && shortPress) {
             HomePrefs.note(this, "homekey")
-            // Home always leads to Welcome Home, also from the Fire TV home screen the user asked for.
-            HomePrefs.setRedirectPaused(this, false)
-            // After Fire OS has answered the key with its launcher, so that Welcome Home ends up on top.
-            // A press that woke the Fire Stick is part of switching on: the waiting screen stays.
-            val waking = SystemClock.elapsedRealtime() - wokeAt < WAKE_PRESS_MS
-            val reason = if (waking) MainActivity.REASON_WAKE else MainActivity.REASON_HOME
-            handler.postDelayed({ open(reason) }, HOME_KEY_DELAY_MS)
+            homePressed()
         }
         return false
+    }
+
+    private fun homePressed() {
+        // Home always leads to Welcome Home, also from the Fire TV home screen the user asked for.
+        HomePrefs.setRedirectPaused(this, false)
+        // A press that woke the Fire Stick is part of switching on: the waiting screen stays.
+        val waking = SystemClock.elapsedRealtime() - wokeAt < WAKE_PRESS_MS
+        val reason = if (waking) MainActivity.REASON_WAKE else MainActivity.REASON_HOME
+        // Fire OS answers the press with its launcher, sooner or later: open after it, twice, so that
+        // Welcome Home ends up on top either way.
+        for (delay in HOME_OPEN_DELAYS_MS) handler.postDelayed({ open(reason) }, delay)
     }
 
     private fun open(requested: String) {
@@ -92,7 +111,10 @@ class HomeRedirectService : AccessibilityService() {
 
     override fun onDestroy() {
         connected = false
-        try { unregisterReceiver(screen) } catch (e: IllegalArgumentException) { /* never connected */ }
+        handler.removeCallbacksAndMessages(null)
+        for (r in listOf(screen, homeSignal)) {
+            try { unregisterReceiver(r) } catch (e: IllegalArgumentException) { /* was not registered */ }
+        }
         super.onDestroy()
     }
 
@@ -101,7 +123,7 @@ class HomeRedirectService : AccessibilityService() {
         private const val WAKE_WINDOW_MS = 20_000L
         private const val WAKE_PRESS_MS = 3_000L
         private const val LONG_PRESS_MS = 500L
-        private const val HOME_KEY_DELAY_MS = 350L
+        private val HOME_OPEN_DELAYS_MS = longArrayOf(350L, 1200L)
         private const val SAME_PRESS_MS = 1500L
 
         /** True while Fire OS has this service running (it is in the same process as the rest of the app). */

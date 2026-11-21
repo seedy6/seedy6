@@ -76,8 +76,9 @@ class Bridge(private val activity: MainActivity) {
             " · can repair itself: " + yes(HomeSwitch.canSwitchOn(activity)) + "\n" +
             "Last start-up: " + HomePrefs.lastTime(activity, "boot") +
             " · last wake: " + HomePrefs.lastTime(activity, "wake") + "\n" +
-            "Last Home key heard: " + HomePrefs.lastTime(activity, "homekey") +
-            " · last Fire TV home caught: " + HomePrefs.lastTime(activity, "redirect") +
+            "Home key heard: " + HomePrefs.lastTime(activity, "homekey") +
+            " · Home signal heard: " + HomePrefs.lastTime(activity, "homesignal") + "\n" +
+            "Fire TV home caught: " + HomePrefs.lastTime(activity, "redirect") +
             " · last repair: " + HomePrefs.lastTime(activity, "repair")
     }
 
