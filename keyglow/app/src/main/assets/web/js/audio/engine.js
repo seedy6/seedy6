@@ -8,6 +8,13 @@ const voices = new Map(); // midi → [{src, gain}]
 let sustain = false;
 const sustained = new Set();
 
+// Listeners told about every pitched sound the app makes: (midi, untilAudioTime).
+// The microphone uses this to ignore the app's own speaker.
+const appSoundListeners = new Set();
+export function onAppSound(fn) { appSoundListeners.add(fn); return () => appSoundListeners.delete(fn); }
+function announce(midi, until) { for (const fn of appSoundListeners) fn(midi, until); }
+const freqToKey = (f) => Math.round(69 + 12 * Math.log2(f / 440));
+
 const SAMPLE_NAMES = ['C', 'Ds', 'Fs', 'A'];
 const SAMPLE_PCS = [0, 3, 6, 9];
 
@@ -96,6 +103,7 @@ export function noteOn(midi, velocity = 0.7, when = 0, duration = 0) {
   const c = audioContext();
   const s = nearestSample(midi);
   const t = Math.max(c.currentTime, when || 0);
+  announce(midi, t + (duration || 1.2) + 0.35);
   if (s == null) { beep(midi, velocity, t, duration || 0.4); return null; }
   const src = c.createBufferSource();
   src.buffer = buffers.get(s);
@@ -161,22 +169,35 @@ function beep(midi, velocity, t, dur) {
 
 // ---- Metronome and game sounds ------------------------------------------------------------------
 
+let tickBuffer = null;
+/** A short, dry tick made of filtered noise: easy to hear, and with no pitch the microphone could take for a key. */
 export function click(accent = false, when = 0) {
   const c = audioContext();
   const t = Math.max(c.currentTime, when);
-  const o = c.createOscillator();
-  o.type = 'sine';
-  o.frequency.value = accent ? 1760 : 1175;
+  if (!tickBuffer) {
+    tickBuffer = c.createBuffer(1, Math.round(c.sampleRate * 0.03), c.sampleRate);
+    const d = tickBuffer.getChannelData(0);
+    let seed = 77;
+    for (let i = 0; i < d.length; i++) {
+      seed = (seed * 16807) % 2147483647;
+      d[i] = ((seed / 2147483647) * 2 - 1) * Math.exp(-i / (0.004 * c.sampleRate));
+    }
+  }
+  const src = c.createBufferSource();
+  src.buffer = tickBuffer;
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = accent ? 2600 : 1800;
   const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.3, t + 0.002);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-  o.connect(g).connect(sfxBus);
-  o.start(t); o.stop(t + 0.08);
+  g.gain.value = accent ? 0.9 : 0.55;
+  src.connect(hp).connect(g).connect(sfxBus);
+  src.start(t);
 }
 
 function tone(freq, t, dur, { type = 'sine', vol = 0.25, attack = 0.005 } = {}) {
   const c = audioContext();
+  const key = freqToKey(freq);
+  for (const k of [key, key + 12]) announce(k, t + dur + 0.2);
   const o = c.createOscillator();
   o.type = type;
   o.frequency.value = freq;

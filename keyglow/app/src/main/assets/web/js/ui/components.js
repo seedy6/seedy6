@@ -19,6 +19,14 @@ const PATHS = {
   ear: 'M6 9a6 6 0 1 1 12 0c0 4-4 5-4 9a3 3 0 0 1-6 0M10 9a2 2 0 1 1 4 0',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
+  path: 'M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 18h7a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h7',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h0',
+  sparkles: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8zM5 3l.6 1.6L7 5l-1.4.4L5 7l-.6-1.6L3 5l1.4-.4z',
+  wave: 'M3 12h2M7 8v8M11 4v16M15 9v6M19 11v2M21 12h0',
+  book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h13M9 7h6',
+  flame: 'M12 22a7 7 0 0 0 7-7c0-3-2-5-3-8-1 2-2 3-4 3 0-3-1-6-4-8 0 4-3 7-3 12a7 7 0 0 0 7 8z',
+  star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
 };
 
 export function Icon({ name, size = 22, stroke = 2.2 }) {
@@ -28,6 +36,44 @@ export function Icon({ name, size = 22, stroke = 2.2 }) {
 
 export function IconButton({ icon, onClick, title, on, children }) {
   return html`<button class=${'icon-btn' + (on ? ' on' : '')} onClick=${onClick} title=${title} aria-label=${title}>${icon ? html`<${Icon} name=${icon} />` : children}</button>`;
+}
+
+/** A section icon on a tinted tile (home, practice). */
+export function TileIcon({ name, color = '#6ee7f9', size = 56 }) {
+  return html`<div class="ti" style=${{ '--c': color, width: size + 'px', height: size + 'px' }}><${Icon} name=${name} size=${Math.round(size * 0.5)} stroke=${2} /></div>`;
+}
+
+/**
+ * Cover art drawn from the song itself: its colour, and the opening of its melody as a ribbon of notes.
+ * Every song gets a cover that is recognisably its own without needing any artwork.
+ */
+export function Cover({ song, notes, size = 72, radius = 18 }) {
+  const color = song.color || '#5b6cff';
+  const first = (notes || []).filter((n) => n.hand !== 'L').slice(0, 14);
+  let pills = null;
+  if (first.length > 2) {
+    const lo = Math.min(...first.map((n) => n.midi)), hi = Math.max(...first.map((n) => n.midi));
+    const t0 = first[0].t, t1 = first[first.length - 1].t + first[first.length - 1].d;
+    pills = first.map((n) => {
+      const x = 8 + ((n.t - t0) / (t1 - t0)) * 84;
+      const w = Math.max(4, (n.d / (t1 - t0)) * 84 - 2);
+      const y = 70 - ((n.midi - lo) / Math.max(1, hi - lo)) * 38;
+      return html`<rect x=${x} y=${y} width=${w} height="7" rx="3.5" fill="#fff" opacity=${0.55 + 0.4 * ((n.midi - lo) / Math.max(1, hi - lo))} />`;
+    });
+  }
+  const id = 'cv' + String(song.id).replace(/[^a-z0-9]/gi, '');
+  return html`<div class="cover" style=${{ width: size + 'px', height: size + 'px', borderRadius: radius + 'px' }}>
+    <svg viewBox="0 0 100 100" width=${size} height=${size}>
+      <defs>
+        <linearGradient id=${id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color=${color} /><stop offset="1" stop-color=${color} stop-opacity=".55" /></linearGradient>
+        <radialGradient id=${id + 'g'} cx="20%" cy="10%" r="90%"><stop offset="0" stop-color="#fff" stop-opacity=".38" /><stop offset=".6" stop-color="#fff" stop-opacity="0" /></radialGradient>
+      </defs>
+      <rect width="100" height="100" fill="#141733" /><rect width="100" height="100" fill=${`url(#${id})`} /><rect width="100" height="100" fill=${`url(#${id}g)`} />
+      <circle cx="84" cy="88" r="34" fill="#000" opacity=".12" />
+      ${pills}
+    </svg>
+    ${song.emoji ? html`<span class="cover-emoji" style=${{ fontSize: Math.round(size * 0.3) + 'px' }}>${song.emoji}</span>` : null}
+  </div>`;
 }
 
 export function Stars({ n = 0, max = 3, size = 18 }) {

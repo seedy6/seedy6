@@ -187,6 +187,152 @@ export class Particles {
   }
 }
 
+// ---- Sheet-music strip ---------------------------------------------------------------------------------
+// A simple scrolling staff above the falling notes: note heads, stems, flags, dots, accidentals, ledger
+// and bar lines, spaced by time. (No beams or rests — it is a reading aid, not an engraving.)
+
+const LETTER = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
+function staffStep(midi, flats) {
+  const pc = pitchClass(midi), oct = Math.floor(midi / 12) - 1;
+  if (LETTER[pc] != null) return { step: oct * 7 + LETTER[pc], acc: 0 };
+  return flats ? { step: oct * 7 + LETTER[pc + 1], acc: -1 } : { step: oct * 7 + LETTER[pc - 1], acc: 1 };
+}
+const E4_STEP = 4 * 7 + 2, G2_STEP = 2 * 7 + 4;
+const NICE = [4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25];
+const TREBLE = typeof Path2D !== 'undefined' ? new Path2D('M26 118 Q14 120 14 108 Q14 98 26 98 Q36 98 36 110 L30 6 Q30 -6 40 2 Q48 14 30 36 Q4 62 8 84 Q12 100 30 100 Q50 100 50 84 Q50 70 34 70 Q22 70 22 82') : null;
+const BASS = typeof Path2D !== 'undefined' ? new Path2D('M6 14 Q8 0 22 0 Q42 0 42 22 Q42 50 8 70') : null;
+
+export function drawStaffStrip(ctx, f, w, H, pal, flats) {
+  const chart = f.chart;
+  const two = chart.hands.length > 1;
+  const g = two ? Math.min(9.5, H / 18.5) : Math.min(11, H / 10.5); // gap between staff lines
+  const font = pal.kids ? 'Fredoka' : 'Outfit';
+  const staves = [];
+  if (two) {
+    staves.push({ hand: 'R', top: H * 0.5 - g * 6.2, bottomStep: E4_STEP, clef: 'treble' });
+    staves.push({ hand: 'L', top: H * 0.5 + g * 1.9, bottomStep: G2_STEP, clef: 'bass' });
+  } else {
+    const hand = chart.hands[0];
+    const lowish = chart.notes.length && chart.notes.reduce((a, n) => a + n.midi, 0) / chart.notes.length < 57;
+    staves.push({ hand, top: H * 0.5 - g * 2, bottomStep: lowish ? G2_STEP : E4_STEP, clef: lowish ? 'bass' : 'treble' });
+  }
+  const playX = Math.max(120, w * 0.2);
+  const pps = (pal.kids ? 92 : 80) / chart.beat;
+  const time = f.time;
+  const line = pal.kids ? 'rgba(255,255,255,0.5)' : 'rgba(200,210,255,0.38)';
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, w, H); ctx.clip();
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, pal.kids ? '#332c86' : '#0d1024'); bg.addColorStop(1, pal.kids ? '#2a2470' : '#080a18');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(0, H - 1, w, 1);
+
+  // Staff lines
+  ctx.fillStyle = line;
+  for (const st of staves) for (let i = 0; i < 5; i++) ctx.fillRect(0, Math.round(st.top + i * g), w, 1);
+  // Bar lines
+  const barLen = chart.beat * chart.beatsPerBar;
+  const yTop = staves[0].top, yBot = staves[staves.length - 1].top + 4 * g;
+  for (let b = Math.max(0, Math.floor((time - playX / pps) / barLen)); ; b++) {
+    const x = playX + (b * barLen - time) * pps - g * 1.4;
+    if (x > w) break;
+    if (x > 0) ctx.fillRect(Math.round(x), yTop, 1, yBot - yTop);
+  }
+  // Loop region
+  if (f.loop) {
+    ctx.fillStyle = 'rgba(251,191,36,0.10)';
+    const x0 = playX + (f.loop[0] - time) * pps - g * 1.4, x1 = playX + (f.loop[1] - time) * pps - g * 1.4;
+    ctx.fillRect(Math.max(0, x0), 0, Math.min(w, x1) - Math.max(0, x0), H);
+  }
+
+  // Notes
+  ctx.lineCap = 'round';
+  for (const n of chart.notes) {
+    const x = playX + (n.t - time) * pps;
+    if (x < -30) continue;
+    if (x > w + 30) break;
+    const st = staves.find((s) => s.hand === n.hand) || staves[0];
+    const { step, acc } = staffStep(n.midi, flats);
+    const bottomY = st.top + 4 * g;
+    const y = bottomY - (step - st.bottomStep) * (g / 2);
+    const state = f.noteState && f.noteState.get(n.id);
+    const user = f.hands.includes(n.hand) && f.mode !== 'listen';
+    const judged = state && state.judged;
+    const now = n.t <= time + 0.02 && n.t + n.d > time;
+    let color = user ? '#f2f4ff' : 'rgba(210,216,255,0.42)';
+    if (judged === 'miss') color = '#7a819e';
+    else if (judged && judged !== 'skipped') color = pal.hit;
+    else if (now && user) color = pal.expect;
+    ctx.fillStyle = color; ctx.strokeStyle = color;
+    // Ledger lines
+    ctx.lineWidth = 1.2;
+    for (let sp = st.bottomStep - 2; sp >= step; sp -= 2) { const ly = bottomY - (sp - st.bottomStep) * (g / 2); ctx.beginPath(); ctx.moveTo(x - g * 1.1, ly); ctx.lineTo(x + g * 1.1, ly); ctx.stroke(); }
+    for (let sp = st.bottomStep + 10; sp <= step; sp += 2) { const ly = bottomY - (sp - st.bottomStep) * (g / 2); ctx.beginPath(); ctx.moveTo(x - g * 1.1, ly); ctx.lineTo(x + g * 1.1, ly); ctx.stroke(); }
+    // Length → note shape
+    const beats = n.d / chart.beat;
+    let kind = NICE[0];
+    for (const v of NICE) if (Math.abs(Math.log(beats / v)) < Math.abs(Math.log(beats / kind))) kind = v;
+    const hollow = kind >= 2;
+    const dotted = kind === 3 || kind === 1.5 || kind === 0.75;
+    if (now && user && !judged) { ctx.shadowColor = pal.expect; ctx.shadowBlur = 14; }
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(-0.35);
+    ctx.beginPath(); ctx.ellipse(0, 0, g * 0.66, g * 0.47, 0, 0, Math.PI * 2);
+    if (hollow) { ctx.lineWidth = g * 0.22; ctx.stroke(); } else ctx.fill();
+    ctx.restore();
+    ctx.shadowBlur = 0;
+    if (dotted) { ctx.beginPath(); ctx.arc(x + g * 1.15, y - (step % 2 === st.bottomStep % 2 ? g * 0.25 : 0), g * 0.16, 0, Math.PI * 2); ctx.fill(); }
+    if (kind < 4) {
+      const up = step < st.bottomStep + 4;
+      const sx = up ? x + g * 0.6 : x - g * 0.6;
+      const ey = up ? y - g * 3.2 : y + g * 3.2;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx, ey); ctx.stroke();
+      const flags = kind <= 0.25 ? 2 : kind <= 0.75 ? 1 : 0;
+      for (let i = 0; i < flags; i++) {
+        const fy = ey + (up ? 1 : -1) * i * g * 0.75;
+        ctx.beginPath(); ctx.moveTo(sx, fy);
+        ctx.quadraticCurveTo(sx + g * 1.0, fy + (up ? 1 : -1) * g * 0.6, sx + g * 0.55, fy + (up ? 1 : -1) * g * 1.5);
+        ctx.stroke();
+      }
+    }
+    if (acc) {
+      ctx.font = `600 ${Math.round(g * 1.9)}px ${font}, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(acc > 0 ? '♯' : '♭', x - g * 1.5, y + (acc > 0 ? 0 : -g * 0.2));
+    }
+  }
+
+  // Clefs on a fade, so notes slide out underneath
+  const fade = ctx.createLinearGradient(0, 0, playX - g * 2.4, 0);
+  fade.addColorStop(0, pal.kids ? '#2e2779' : '#0a0c1c'); fade.addColorStop(0.62, pal.kids ? '#2e2779' : '#0a0c1c'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, playX - g * 2.4, H - 1);
+  ctx.fillStyle = line;
+  for (const st of staves) for (let i = 0; i < 5; i++) ctx.fillRect(0, Math.round(st.top + i * g), playX - g * 2.4, 1);
+  ctx.strokeStyle = '#eef1ff'; ctx.fillStyle = '#eef1ff';
+  for (const st of staves) {
+    const sc = g / 18;
+    ctx.save();
+    if (st.clef === 'treble') { ctx.translate(16, st.top - 26 * sc); ctx.scale(sc, sc); ctx.lineWidth = 4.5; ctx.stroke(TREBLE); }
+    else {
+      ctx.translate(16, st.top - 2 * sc); ctx.scale(sc, sc); ctx.lineWidth = 4.5; ctx.stroke(BASS);
+      for (const [cx, cy, r] of [[10, 14, 6], [52, 10, 3.5], [52, 28, 3.5]]) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+  // Play line
+  const pl = ctx.createLinearGradient(0, 0, 0, H);
+  pl.addColorStop(0, 'rgba(0,0,0,0)'); pl.addColorStop(0.5, pal.hitLine); pl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = pl;
+  ctx.globalAlpha = f.waiting ? 1 : 0.7;
+  ctx.fillRect(playX - g * 1.4, 4, 2, H - 8);
+  ctx.restore();
+}
+
 // ---- Waterfall --------------------------------------------------------------------------------------------------
 
 /**
@@ -224,6 +370,24 @@ export class Waterfall {
 
   setRange(range) { this.range = range; this.layout = layoutKeys(range[0], range[1], this.w); }
 
+  /** Height of the sheet-music strip: one staff for one hand, a grand staff for two. */
+  staffHeight(chart) {
+    const rows = chart && chart.hands.length > 1 ? 2 : 1;
+    const want = rows === 2 ? 176 : 118;
+    return Math.round(Math.min(want, (this.h - this.kbH) * 0.42));
+  }
+
+  /** Sharps or flats? Decided once per chart from the black keys it uses. */
+  spelling(chart) {
+    if (!chart) return false;
+    if (this.spellKey !== chart.key) {
+      const pcs = new Set(chart.notes.map((n) => pitchClass(n.midi)));
+      this.spellKey = chart.key;
+      this.flats = (pcs.has(10) || pcs.has(3)) && !pcs.has(6) && !pcs.has(1) && !pcs.has(8);
+    }
+    return this.flats;
+  }
+
   noteColor(n) {
     if (this.pal.pitchColors) { const c = PITCH_COLORS[pitchClass(n.midi)]; return [c, c]; }
     return this.pal[n.hand === 'L' ? 'L' : 'R'];
@@ -259,10 +423,13 @@ export class Waterfall {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    const pps = kbTop / this.secondsVisible; // pixels per chart second
+    const top0 = f.staff ? this.staffHeight(f.chart) : 0; // room for the sheet-music strip
+    const pps = (kbTop - top0) / this.secondsVisible; // pixels per chart second
     const time = f.time;
     const yOf = (t) => kbTop - (t - time) * pps;
 
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, top0, w, kbTop - top0); ctx.clip();
     // Background
     const bg = ctx.createLinearGradient(0, 0, 0, kbTop);
     bg.addColorStop(0, pal.bgTop); bg.addColorStop(1, pal.bgBottom);
@@ -351,6 +518,9 @@ export class Waterfall {
       }
     }
 
+    ctx.restore();
+    if (top0) drawStaffStrip(ctx, f, w, top0, pal, this.spelling(f.chart));
+
     // Hit line
     const hl = ctx.createLinearGradient(0, kbTop - 14, 0, kbTop);
     hl.addColorStop(0, 'rgba(0,0,0,0)');
@@ -397,17 +567,6 @@ export class Waterfall {
       ctx.fillText(p.text, p.x, p.y - a * 40);
     }
     ctx.globalAlpha = 1;
-
-    // Progress along the top
-    if (f.chart && f.chart.length > 0) {
-      const p = Math.max(0, Math.min(1, time / f.chart.length));
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fillRect(0, 0, w, 4);
-      const pg = ctx.createLinearGradient(0, 0, w, 0);
-      pg.addColorStop(0, pal.R[0]); pg.addColorStop(1, pal.L[1]);
-      ctx.fillStyle = pg;
-      ctx.fillRect(0, 0, w * p, 4);
-    }
   }
 }
 

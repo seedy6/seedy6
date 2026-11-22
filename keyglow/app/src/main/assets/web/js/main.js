@@ -5,6 +5,7 @@ import { useApp, nav, applySettings, getState, setProfile, ensureListening, stop
 import { initMidi, initComputerKeyboard, onMidiDevices, emit } from './input.js';
 import { resumeAudio, loadPiano, allNotesOff } from './audio/engine.js';
 import { ToastHost, toast } from './ui/components.js';
+import { micBackend } from './audio/mic.js';
 import { Welcome } from './screens/welcome.js';
 import { Home } from './screens/home.js';
 import { Path } from './screens/path.js';
@@ -54,7 +55,7 @@ function boot() {
   window.__kgPause = () => { allNotesOff(); window.dispatchEvent(new Event('kg-pause')); stopListening(); };
   window.__kgResume = () => { resumeAudio(); if (LISTENING.has(nav.current?.screen)) ensureListening(); };
   window.__kgSharedFile = (f) => { nav.go('import', { shared: f }); };
-  window.__kgTest = { emit, nav }; // used by the automated browser tests
+  window.__kgTest = { emit, nav, micBackend }; // used by the automated browser tests
 }
 
 boot();

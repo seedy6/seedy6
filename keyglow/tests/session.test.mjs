@@ -93,3 +93,34 @@ test('every practice exercise builds', () => {
     }
   }
 });
+
+test('results point at the bars that went wrong', () => {
+  const c = compileSong({ id: 'bars', bpm: 120, tracks: { R: 'C4:q D4 E4 F4 | G4 A4 B4 C5 | C5 B4 A4 G4 | F4 E4 D4 C4' } });
+  const s = new Session({ chart: c, hands: ['R'], mode: 'play', leadIn: 0.5 });
+  s.start(0);
+  // Bars last 2 s. Play bars 1, 2 and 4 on time; play nothing in bar 3.
+  const script = [];
+  c.notes.forEach((n) => { if (n.t < 4 || n.t >= 6) script.push([0.5 + n.t, n.midi]); });
+  const r = run(s, script, 12);
+  assert.deepEqual(r.bars, [0, 0, 4, 0]);
+  assert.equal(r.spot.from, 1);
+  assert.equal(r.spot.to, 2);
+  assert.deepEqual(r.spot.range, [2, 6]);
+});
+
+test('a clean loop pass is reported', () => {
+  const c = compileSong({ id: 'loop', bpm: 120, tracks: { R: 'C4:q D4 E4 F4 | G4 A4 B4 C5' } });
+  const passes = [];
+  const s = new Session({ chart: c, hands: ['R'], mode: 'wait', leadIn: 0.2, loop: [0, 2], hooks: { loop: (p) => passes.push(p.clean) } });
+  s.start(0);
+  let wrongSent = false;
+  for (let ms = 0; ms <= 9000 && passes.length < 2; ms += 10) {
+    const step = s.currentStep;
+    if (s.waiting && step) {
+      if (passes.length === 1 && !wrongSent) { wrongSent = true; s.input({ type: 'on', midi: 30, at: ms }); }
+      s.input({ type: 'on', midi: step.notes[0].midi, at: ms });
+    }
+    s.update(ms);
+  }
+  assert.deepEqual(passes, [true, false]);
+});

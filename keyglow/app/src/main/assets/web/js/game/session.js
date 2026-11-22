@@ -63,6 +63,8 @@ export class Session {
     this.counts = { perfect: 0, great: 0, good: 0, miss: 0, wrong: 0, hit: 0 };
     this.mistakes = 0;
     this.recentHits = new Map(); // midi → chart time of last hit (ignore detector double-triggers)
+    this.barErrors = new Map(); // bar index → mistakes there (wrong keys and missed notes)
+    this.passErrors = 0;        // mistakes since the loop last wrapped
     this.startedAt = null;
     this.activeMs = 0;
     this.lastExpect = '';
@@ -96,10 +98,13 @@ export class Session {
     this.anchor = { now, t: this.t };
   }
 
-  /** Jump to a chart time (used by loops and the scrub bar). */
-  seek(t, now) {
-    this.t = t;
-    this.anchor = { now, t };
+  /**
+   * Jump to a chart time (loops, the progress bar, trouble-spot practice). Notes before `t` are
+   * skipped; `runUp` seconds of empty lead-in let the first notes fall into view before they arrive.
+   */
+  seek(t, now, runUp = 0) {
+    this.t = t - runUp;
+    this.anchor = { now, t: this.t };
     this.frozen = false;
     this.finished = false;
     for (const n of this.chart.notes) {
@@ -138,8 +143,11 @@ export class Session {
 
     // Loop back.
     if (this.loop && t >= this.loop[1]) {
-      this.seek(this.loop[0], now);
-      this.hooks.loop && this.hooks.loop();
+      const clean = this.passErrors === 0;
+      this.passErrors = 0;
+      this.loops = (this.loops || 0) + 1;
+      this.seek(this.loop[0], now, this.mode === 'wait' ? 0 : this.chart.beat * 2);
+      this.hooks.loop && this.hooks.loop({ clean, count: this.loops });
       return this.t;
     }
 
@@ -151,7 +159,7 @@ export class Session {
       for (const n of this.userNotes) {
         if (n.t > t - late) break;
         const s = this.state.get(n.id);
-        if (!s.judged) { s.judged = 'miss'; this.counts.miss++; this.combo = 0; this.hooks.judge && this.hooks.judge({ grade: 'miss', note: n, midi: n.midi, combo: 0 }); }
+        if (!s.judged) { s.judged = 'miss'; this.counts.miss++; this.combo = 0; this.noteError(n.t); this.hooks.judge && this.hooks.judge({ grade: 'miss', note: n, midi: n.midi, combo: 0 }); }
       }
     }
 
@@ -275,7 +283,37 @@ export class Session {
     }
     this.counts.wrong++;
     this.combo = 0;
+    this.noteError(this.mode === 'wait' && this.currentStep ? this.currentStep.t : this.t);
     this.hooks.judge && this.hooks.judge({ grade: 'wrong', midi, combo: 0, early });
+  }
+
+  noteError(t) {
+    const bar = Math.max(0, Math.floor((t + 1e-6) / (this.chart.beat * this.chart.beatsPerBar)));
+    this.barErrors.set(bar, (this.barErrors.get(bar) || 0) + 1);
+    this.passErrors++;
+  }
+
+  /**
+   * How each bar went (0 = clean), and the stretch most worth practising: the worst run of
+   * neighbouring bars with mistakes, at most four bars long. Null when everything was clean.
+   */
+  troubleSpot() {
+    const barLen = this.chart.beat * this.chart.beatsPerBar;
+    const bars = Math.max(1, Math.ceil((this.chart.length - 1e-6) / barLen));
+    const errors = Array.from({ length: bars }, (_, i) => this.barErrors.get(i) || 0);
+    let best = null;
+    for (let i = 0; i < bars; i++) {
+      if (!errors[i]) continue;
+      let j = i, sum = 0;
+      while (j < bars && j - i < 4 && errors[j]) { sum += errors[j]; j++; }
+      if (!best || sum > best.errors) best = { from: i, to: j - 1, errors: sum };
+    }
+    if (best) {
+      // Start a bar early when there is room: a run-up makes practice feel like music.
+      if (best.to - best.from < 3 && best.from > 0) best.from--;
+      best.range = [best.from * barLen, Math.min(this.chart.length, (best.to + 1) * barLen)];
+    }
+    return { bars: errors, spot: best };
   }
 
   finish() {
@@ -314,6 +352,7 @@ export class Session {
       counts: { ...this.counts },
       total,
       seconds: this.activeMs / 1000,
+      ...this.troubleSpot(),
       hands: this.hands,
       tempo: this.tempo,
     };

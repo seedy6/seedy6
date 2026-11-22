@@ -274,6 +274,22 @@ export class Decomposer {
         h[k] *= num / (1 + l);
       }
     }
+    // Leave `approx` matching the final answer: the tracker reads it to judge each key's "purity".
+    approx.fill(1e-12);
+    for (let k = 0; k < K; k++) {
+      const hk = h[k];
+      if (hk <= 0) continue;
+      const w = W[k], s = support[k];
+      for (let j = 0; j < s.length; j++) { const b = s[j]; approx[b] += w[b] * hk; }
+    }
     return h;
+  }
+
+  /** Call after changing a template in place (online learning). */
+  refreshColumn(k) {
+    const w = this.W[k];
+    const idx = [];
+    for (let b = 0; b < w.length; b++) if (w[b] > 1e-5) idx.push(b);
+    this.support[k] = Int32Array.from(idx);
   }
 }

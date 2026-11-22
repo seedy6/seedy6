@@ -60,7 +60,7 @@ export function QuizView({ clef = 'treble', notes, count = 10, kind = 'read', on
   }, []);
 
   useEffect(() => { mic.setExpected([target]); if (kind === 'ear') setTimeout(replay, 400); }, [target]);
-  useEffect(() => () => mic.setExpected([]), []);
+  useEffect(() => () => mic.setExpected(null), []);
 
   function replay() {
     audio.resumeAudio().then(() => {

@@ -64,7 +64,7 @@ export function Calibrate() {
     job.then((r) => {
       if (!r) return;
       // Check it sounds like the key we asked for (or the same note in another octave).
-      const match = r.recorder.bestMatch(mic.currentTemplates());
+      const match = r.match;
       const off = match.midi - midi;
       templates.current[midi] = r.template;
       if (Math.abs(off) >= 2 && Math.abs(off) !== 12 && match.score > 0.7) {
