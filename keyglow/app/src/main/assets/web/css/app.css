@@ -434,10 +434,23 @@ h2 { font-size: 22px; margin: 28px 0 14px; font-weight: 700; letter-spacing: -0.
 .cover { position: relative; overflow: hidden; flex: none; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28); }
 .cover svg { display: block; }
 .cover-emoji { position: absolute; right: 6%; top: 4%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3)); }
-.shelf { display: flex; gap: 16px; overflow-x: auto; padding: 4px 2px 14px; scrollbar-width: none; }
+.shelf { display: flex; align-items: flex-start; gap: 16px; overflow-x: auto; padding: 4px 2px 14px; scrollbar-width: none; }
 .shelf::-webkit-scrollbar { display: none; }
-.shelf-item { width: 150px; flex: none; cursor: pointer; background: none; border: none; text-align: left; padding: 0; color: inherit; }
+.shelf-item { display: block; width: 150px; flex: none; cursor: pointer; background: none; border: none; text-align: left; padding: 0; color: inherit; font: inherit; }
 .shelf-item .t { font-weight: 700; font-size: 15px; margin-top: 10px; line-height: 1.2; }
 .shelf-item .s { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 8px; align-items: center; }
 .shelf-item:active .cover { transform: scale(0.96); }
 .shelf-item .cover { transition: transform 0.12s; }
+
+/* ---- Sound check ------------------------------------------------------------------------------------------ */
+.setup-cards { display: grid; gap: 14px; width: min(720px, 100%); }
+.setup-card { display: flex; align-items: center; gap: 18px; padding: 18px 20px; text-align: left; position: relative; color: inherit; font: inherit; }
+.setup-card .tt { font-weight: 700; font-size: 19px; }
+.setup-card .td { font-size: 14px; color: var(--muted); margin-top: 3px; }
+.setup-card .pill { position: absolute; right: 16px; top: 14px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
+.heard-note { font-size: 92px; font-weight: 800; line-height: 1; min-height: 96px; background: var(--accent-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-mode='kids'] .heard-note { background: none; color: var(--accent); }
+.check-dots { display: flex; gap: 14px; }
+.check-dots i { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; color: var(--faint); background: var(--surface); border: 2px solid var(--border-strong); transition: all 0.25s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.check-dots i.on { background: var(--good); border-color: transparent; color: #04210f; transform: scale(1.1); }
+.big-check { width: 110px; height: 110px; border-radius: 50%; display: grid; place-items: center; background: var(--good); color: #04210f; box-shadow: 0 0 60px color-mix(in srgb, var(--good) 55%, transparent); animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }

@@ -4,7 +4,13 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { useApp, nav } from '../app.js';
 import { PRACTICE, KEYS } from '../music/exercises.js';
 import { levelInfo } from '../game/progress.js';
-import { IconButton, Modal, Segmented, Icon } from '../ui/components.js';
+import { IconButton, Modal, Segmented, Icon, TileIcon } from '../ui/components.js';
+
+const ICONS = {
+  five: ['hand', '#ff8a5c'], scale: ['stairs', '#34d399'], chords: ['layers', '#818cf8'], arpeggio: ['wave', '#22d3ee'],
+  contrary: ['swap', '#f472b6'], rhythm: ['metronome', '#fbbf24'], sight: ['eye', '#a78bfa'],
+  read: ['book', '#34d399'], ear: ['ear', '#22d3ee'], free: ['sparkles', '#f472b6'],
+};
 
 const EXTRA = [
   { id: 'read', title: 'Note reading', icon: '📖', kids: true, desc: 'A note on the staff — find it on the keys.', go: () => nav.go('quiz', { preset: 'trebleC', kind: 'read' }) },
@@ -23,11 +29,11 @@ export function Practice() {
     <div class="page">
       <div class="tiles">
         ${items.map((x) => html`<div class="card tile tap" onClick=${() => setOpen(x)}>
-          <div class="ti">${x.icon}</div>
+          <${TileIcon} name=${ICONS[x.id][0]} color=${ICONS[x.id][1]} />
           <div><div class="tt">${x.title}</div><div class="td">${x.desc}${!kids && x.minLevel > lvl ? ' · suggested from level ' + x.minLevel : ''}</div></div>
         </div>`)}
         ${EXTRA.map((x) => html`<div class="card tile tap" onClick=${x.go}>
-          <div class="ti">${x.icon}</div>
+          <${TileIcon} name=${ICONS[x.id][0]} color=${ICONS[x.id][1]} />
           <div><div class="tt">${x.title}</div><div class="td">${x.desc}</div></div>
         </div>`)}
       </div>
@@ -46,7 +52,7 @@ function ExerciseSheet({ ex, kids, onClose }) {
     nav.go('player', { song, mode: 'wait', kind: 'exercise', id: song.id });
   };
   return html`<${Modal} onClose=${onClose}>
-    <h2>${ex.icon} ${ex.title}</h2>
+    <h2>${ex.title}</h2>
     <p class="muted">${ex.desc}</p>
     ${ex.options.includes('key') ? html`<div class="field"><div class="lbl">Key</div>
       <div class="row wrap">${keys.map((k) => html`<button class=${'chip' + (o.key === k.name ? ' on' : '')} onClick=${() => set('key', k.name)}>${k.name}</button>`)}</div></div>` : null}

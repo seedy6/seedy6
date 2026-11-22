@@ -31,6 +31,9 @@ export function Settings() {
         <div class="set-row"><div class="grow"><div class="st">Calibration</div><div class="sd">${cal ? `Calibrated ${new Date(cal.date).toLocaleDateString()} · ${Object.keys(cal.templates).length} keys recorded` : 'Not calibrated — using a grand-piano model'}</div></div>
           <button class="btn small" onClick=${() => nav.go('calibrate')}>${cal ? 'Recalibrate' : 'Calibrate'}</button>
         </div>
+        <div class="set-row"><div class="grow"><div class="st">Sound check</div><div class="sd">Choose how you play and check that Keyglow can hear the keyboard.</div></div>
+          <button class="btn small ghost" onClick=${() => nav.go('setup')}>Run</button>
+        </div>
         <div class="set-row"><div class="grow"><div class="st">Microphone sensitivity</div><div class="sd">Raise it if quiet notes are missed; lower it if notes appear by themselves.</div></div>
           <input type="range" min="0.5" max="2" step="0.1" value=${s.micSensitivity} onInput=${(e) => set({ micSensitivity: parseFloat(e.target.value) })} /><b style="width:36px">${s.micSensitivity.toFixed(1)}</b>
         </div>
@@ -47,6 +50,7 @@ export function Settings() {
         <div class="set-row"><div class="grow"><div class="st">Note names</div></div>
           <${Segmented} value=${s.labels} onChange=${(v) => set({ labels: v })} options=${[{ value: 'letters', label: 'C D E' }, { value: 'solfege', label: 'Do Re Mi' }, { value: 'c-only', label: 'Only C' }, { value: 'none', label: 'None' }]} />
         </div>
+        <div class="set-row"><div class="grow"><div class="st">Sheet music</div><div class="sd">Show the notes on a staff above the falling notes.</div></div><${Switch} on=${s.staff ?? p.mode !== 'kids'} onChange=${(v) => set({ staff: v })} /></div>
         <div class="set-row"><div class="grow"><div class="st">Finger numbers</div><div class="sd">Show which finger to use on the keys.</div></div><${Switch} on=${s.showFingers} onChange=${(v) => set({ showFingers: v })} /></div>
         <div class="set-row"><div class="grow"><div class="st">Look-ahead</div><div class="sd">How much music falls into view at once.</div></div>
           <input type="range" min="1.8" max="6" step="0.2" value=${s.noteSpeed} onInput=${(e) => set({ noteSpeed: parseFloat(e.target.value) })} /><b style="width:50px">${s.noteSpeed.toFixed(1)} s</b>

@@ -4,7 +4,7 @@ import { html } from '../vendor/preact-htm.js';
 import { useApp, nav } from '../app.js';
 import { levelInfo, levelTitle, ACHIEVEMENTS, liveStreak } from '../game/progress.js';
 import { allLessons } from '../music/course.js';
-import { IconButton, Ring } from '../ui/components.js';
+import { IconButton, Ring, TileIcon } from '../ui/components.js';
 
 export function Profile() {
   const { profile: p } = useApp();
@@ -46,10 +46,10 @@ export function Profile() {
         </div>
       </div>
       <div class="tiles" style="margin-top:18px">
-        <div class="card tile"><div class="ti">🎓</div><div><div class="tt">${done} / ${lessons.length}</div><div class="td">Lessons finished</div></div></div>
-        <div class="card tile"><div class="ti">🎵</div><div><div class="tt">${Object.keys(p.songs).length}</div><div class="td">Songs played</div></div></div>
-        <div class="card tile"><div class="ti">⌛</div><div><div class="tt">${Math.round(p.totalSeconds / 60)} min</div><div class="td">Total practice</div></div></div>
-        <div class="card tile"><div class="ti">🏆</div><div><div class="tt">${p.streak.best || 0} days</div><div class="td">Best streak</div></div></div>
+        <div class="card tile"><${TileIcon} name="cap" color="#34d399" /><div><div class="tt">${done} / ${lessons.length}</div><div class="td">Lessons finished</div></div></div>
+        <div class="card tile"><${TileIcon} name="music" color="#818cf8" /><div><div class="tt">${Object.keys(p.songs).length}</div><div class="td">Songs played</div></div></div>
+        <div class="card tile"><${TileIcon} name="clock" color="#22d3ee" /><div><div class="tt">${Math.round(p.totalSeconds / 60)} min</div><div class="td">Total practice</div></div></div>
+        <div class="card tile"><${TileIcon} name="trophy" color="#fbbf24" /><div><div class="tt">${p.streak.best || 0} days</div><div class="td">Best streak</div></div></div>
       </div>
       <h2>${kids ? 'Sticker book' : 'Achievements'} · ${Object.keys(p.achievements).length} / ${ACHIEVEMENTS.length}</h2>
       <div class="tiles">

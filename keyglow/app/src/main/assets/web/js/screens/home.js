@@ -2,11 +2,11 @@
 
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { useApp, nav, effectiveInput } from '../app.js';
-import { levelInfo, levelTitle, liveStreak, todaySeconds, nextLesson, ACHIEVEMENTS } from '../game/progress.js';
-import { Ring, Speech, IconButton, Stars } from '../ui/components.js';
+import { levelInfo, levelTitle, liveStreak, todaySeconds, nextLesson, ACHIEVEMENTS, songUnlocked } from '../game/progress.js';
+import { Ring, Speech, IconButton, Stars, TileIcon, Cover, Difficulty } from '../ui/components.js';
 import { midiDevices, onMidiDevices } from '../input.js';
 import { calibration } from '../audio/mic.js';
-import { songById } from '../music/songs.js';
+import { songById, SONGS } from '../music/songs.js';
 
 const KID_LINES = [
   'Ready to make some music? 🎶', 'Let’s find some new notes today!', 'Your fingers are getting so clever!',
@@ -34,13 +34,18 @@ export function Home({ first }) {
   const recent = Object.entries(p.songs).filter(([, s]) => s.last).sort((a, b) => b[1].last - a[1].last).slice(0, 4).map(([id]) => songById(id)).filter(Boolean);
 
   const tiles = [
-    { id: 'path', icon: '🗺️', t: kids ? 'Adventure' : 'Course', d: kids ? 'Step by step' : 'Guided lessons', color: '#ffd8c2' },
-    { id: 'songs', icon: '🎵', t: 'Songs', d: kids ? 'Play your favourites' : 'Library & your imports', color: '#d9f5c7' },
-    { id: 'practice', icon: '🏋️', t: 'Practice', d: 'Scales, chords, reading', color: '#d6dcff' },
-    { id: 'freeplay', icon: '✨', t: 'Free play', d: 'Just play — see it glow', color: '#ffe3f4' },
-    { id: 'import', icon: '📥', t: 'Import MP3', d: 'Learn any piano track', color: '#d2f6f3' },
-    { id: 'calibrate', icon: '🎙️', t: 'Calibrate', d: cal ? 'Tuned to your keyboard ✓' : 'Teach me your keyboard', color: '#fff1c2' },
+    { id: 'path', icon: 'path', t: kids ? 'Adventure' : 'Course', d: kids ? 'Step by step' : 'Guided lessons', color: '#ff8a5c' },
+    { id: 'songs', icon: 'music', t: 'Songs', d: kids ? 'Play your favourites' : 'Library & your imports', color: '#34d399' },
+    { id: 'practice', icon: 'target', t: 'Practice', d: 'Scales, chords, reading', color: '#818cf8' },
+    { id: 'freeplay', icon: 'sparkles', t: 'Free play', d: 'Just play — see it glow', color: '#f472b6' },
+    { id: 'import', icon: 'wave', t: 'Import MP3', d: 'Learn any piano track', color: '#22d3ee' },
+    { id: 'calibrate', icon: 'mic', t: 'Calibrate', d: cal ? 'Tuned to your keyboard ✓' : 'Teach me your keyboard', color: '#fbbf24' },
   ];
+  // A shelf of songs to try next: recent ones first, then unplayed songs around the player's level.
+  const target = Math.min(5, 1 + Math.floor((lv.level - 1) / 2));
+  const fresh = SONGS.filter((s) => (!kids || s.kids) && songUnlocked(p, s) && !p.songs[s.id])
+    .sort((a, b) => Math.abs(a.level - target) - Math.abs(b.level - target) || a.level - b.level);
+  const shelf = [...recent, ...fresh].slice(0, 10);
 
   return html`<div class="screen scroll"><div class="page">
     <div class="home-head">
@@ -85,13 +90,17 @@ export function Home({ first }) {
     <h2>${kids ? 'What shall we do?' : 'Explore'}</h2>
     <div class="tiles">
       ${tiles.map((t) => html`<div class="card tile tap" style=${{ '--tile-color': t.color }} onClick=${() => nav.go(t.id)}>
-        <div class="ti">${t.icon}</div>
+        <${TileIcon} name=${t.icon} color=${t.color} />
         <div><div class="tt">${t.t}</div><div class="td">${t.d}</div></div>
       </div>`)}
     </div>
 
-    ${recent.length ? html`<h2>Played recently</h2>
-      <div class="row wrap">${recent.map((s) => html`<button class="chip" onClick=${() => nav.go('songs', { open: s.id })}>${s.emoji} ${s.title} <${Stars} n=${p.songs[s.id].stars} size=${13} /></button>`)}</div>` : null}
+    ${shelf.length ? html`<h2>${kids ? 'Songs for you' : recent.length ? 'Jump back in' : 'Songs to start with'}</h2>
+      <div class="shelf">${shelf.map((s) => html`<button class="shelf-item" onClick=${() => nav.go('songs', { open: s.id })}>
+        <${Cover} song=${s} size=${150} radius=${22} />
+        <div class="t">${s.title}</div>
+        <div class="s"><${Difficulty} level=${s.level} />${p.songs[s.id] ? html`<${Stars} n=${p.songs[s.id].stars} size=${12} />` : html`<span>New</span>`}</div>
+      </button>`)}</div>` : null}
 
     ${Object.keys(p.achievements).length ? html`<h2>${kids ? 'Your stickers' : 'Recent achievements'}</h2>
       <div class="row wrap">${Object.entries(p.achievements).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => {

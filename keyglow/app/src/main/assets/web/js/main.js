@@ -19,10 +19,11 @@ import { Import } from './screens/import.js';
 import { Settings } from './screens/settings.js';
 import { Profile } from './screens/profile.js';
 import { Quiz } from './screens/quiz.js';
+import { Setup } from './screens/setup.js';
 
 const SCREENS = {
   welcome: Welcome, home: Home, path: Path, songs: Songs, practice: Practice, player: Player, lesson: Lesson,
-  freeplay: FreePlay, calibrate: Calibrate, import: Import, settings: Settings, profile: Profile, quiz: Quiz,
+  freeplay: FreePlay, calibrate: Calibrate, import: Import, settings: Settings, profile: Profile, quiz: Quiz, setup: Setup,
 };
 
 function App() {
@@ -51,7 +52,7 @@ function boot() {
     lastCount = list.length;
   });
   // In the background, let go of the microphone; pick it up again on return if this screen listens.
-  const LISTENING = new Set(['player', 'lesson', 'freeplay', 'quiz', 'calibrate']);
+  const LISTENING = new Set(['player', 'lesson', 'freeplay', 'quiz', 'calibrate', 'setup']);
   window.__kgPause = () => { allNotesOff(); window.dispatchEvent(new Event('kg-pause')); stopListening(); };
   window.__kgResume = () => { resumeAudio(); if (LISTENING.has(nav.current?.screen)) ensureListening(); };
   window.__kgSharedFile = (f) => { nav.go('import', { shared: f }); };

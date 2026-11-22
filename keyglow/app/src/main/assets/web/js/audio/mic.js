@@ -91,18 +91,24 @@ async function startWorkerBackend(c) {
     worker.onerror = (e) => { clearTimeout(timer); reject(new Error('worker failed: ' + (e.message || ''))); };
     worker.onmessage = (e) => { if (e.data.type === 'ready') { clearTimeout(timer); resolve(); } };
   });
-  await c.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
-  const hop = Math.round(c.sampleRate * HOP_SECONDS);
-  const node = new AudioWorkletNode(c, 'keyglow-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { hop } });
-  const channel = new MessageChannel();
-  node.port.postMessage({ port: channel.port1 }, [channel.port1]);
-  worker.onmessage = (e) => handle(e.data);
-  worker.onerror = (e) => console.warn('detector worker', e.message);
-  worker.postMessage({ cmd: 'init', sampleRate: c.sampleRate, cfg: detectorConfig(), port: channel.port2 }, [channel.port2]);
-  // The node must be part of a path to the output to be run; keep it silent.
-  const mute = c.createGain();
-  mute.gain.value = 0;
-  source.connect(node).connect(mute).connect(c.destination);
+  let node, mute;
+  try {
+    await c.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
+    const hop = Math.round(c.sampleRate * HOP_SECONDS);
+    node = new AudioWorkletNode(c, 'keyglow-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { hop } });
+    const channel = new MessageChannel();
+    node.port.postMessage({ port: channel.port1 }, [channel.port1]);
+    worker.onmessage = (e) => handle(e.data);
+    worker.onerror = (e) => console.warn('detector worker', e.message);
+    worker.postMessage({ cmd: 'init', sampleRate: c.sampleRate, cfg: detectorConfig(), port: channel.port2 }, [channel.port2]);
+    // The node must be part of a path to the output to be run; keep it silent.
+    mute = c.createGain();
+    mute.gain.value = 0;
+    source.connect(node).connect(mute).connect(c.destination);
+  } catch (e) {
+    worker.terminate();
+    throw e;
+  }
   return {
     kind: 'worker',
     post: (m) => worker.postMessage(m),

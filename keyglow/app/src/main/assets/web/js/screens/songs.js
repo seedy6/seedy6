@@ -6,7 +6,7 @@ import { SONGS, songById } from '../music/songs.js';
 import { compileSong, measureDifficulty } from '../music/notation.js';
 import { songUnlocked, songUnlockLevel } from '../game/progress.js';
 import { library } from '../store.js';
-import { IconButton, Stars, Difficulty, Modal, Segmented, Icon, toast } from '../ui/components.js';
+import { IconButton, Stars, Difficulty, Modal, Segmented, Icon, Cover, toast } from '../ui/components.js';
 
 export function Songs({ open, tab: initialTab }) {
   const { profile: p } = useApp();
@@ -34,7 +34,7 @@ export function Songs({ open, tab: initialTab }) {
           const open = songUnlocked(p, s);
           const rec = p.songs[s.id];
           return html`<div class=${'card song-card tap' + (open ? '' : ' locked')} onClick=${() => (open ? setSelected(s) : toast(`Reach level ${songUnlockLevel(s)} to unlock this song 🔒`))}>
-            <div class="art" style=${{ background: `linear-gradient(140deg, ${s.color}, ${s.color}aa)` }}>${s.emoji}</div>
+            <${Cover} song=${s} size=${76} />
             <div style="min-width:0;flex:1">
               <div class="title">${s.title}</div>
               <div class="by">${s.composer}</div>
@@ -51,7 +51,7 @@ export function Songs({ open, tab: initialTab }) {
           ${mine.map((s) => {
             const rec = p.songs[s.id];
             return html`<div class="card song-card tap" onClick=${() => setSelected(s)}>
-              <div class="art" style=${{ background: `linear-gradient(140deg, ${s.color || '#5b6cff'}, #22c3e6)` }}>${s.emoji || '🎧'}</div>
+              <${Cover} song=${s} size=${76} />
               <div style="min-width:0;flex:1">
                 <div class="title">${s.title}</div>
                 <div class="by">${s.source === 'midi' ? 'From a MIDI file' : 'From a recording'} · ${s.notes.length} notes</div>
@@ -79,7 +79,7 @@ function SongSheet({ song, kids, rec, onClose, onDeleted }) {
   };
   return html`<${Modal} onClose=${onClose}>
     <div class="row" style="align-items:flex-start;gap:18px">
-      <div class="art" style=${{ width: '96px', height: '96px', borderRadius: '24px', display: 'grid', placeItems: 'center', fontSize: '50px', background: `linear-gradient(140deg, ${song.color || '#5b6cff'}, ${(song.color || '#5b6cff')}99)`, flex: 'none' }}>${song.emoji || '🎧'}</div>
+      <${Cover} song=${song} size=${104} radius=${24} />
       <div style="flex:1">
         <h2 style="margin:0 0 4px">${song.title}</h2>
         <div class="muted">${song.composer || (song.imported ? 'Imported' : '')}</div>

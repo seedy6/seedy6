@@ -5,6 +5,7 @@ import { profiles, AVATARS } from '../game/progress.js';
 import { setProfile, nav } from '../app.js';
 import { Logo, Mascot } from '../ui/components.js';
 import { sfx } from '../audio/engine.js';
+import { store } from '../store.js';
 
 export function Welcome({ adding = false }) {
   const list = profiles.list();
@@ -32,7 +33,7 @@ function CreateProfile({ onCancel }) {
     const p = profiles.create({ name: name.trim() || (mode === 'kids' ? 'Little pianist' : 'Pianist'), avatar, mode });
     sfx.complete();
     setProfile(p);
-    nav.reset('home', { first: true });
+    nav.reset(store.get('setupDone', false) ? 'home' : 'setup', { first: true });
   };
   return html`<div class="screen scroll"><div class="welcome" style="gap:18px">
     <div class="logo-row"><${Logo} size=${52} /><div class="logo-word" style="font-size:40px">Keyglow</div></div>

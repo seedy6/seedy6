@@ -1,6 +1,7 @@
 // Small shared pieces: icons, stars, progress ring, the kids' mascot, modals, toasts and confetti.
 
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
+import { compileSong } from '../music/notation.js';
 
 const PATHS = {
   back: 'M15 5l-7 7 7 7',
@@ -27,6 +28,13 @@ const PATHS = {
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h13M9 7h6',
   flame: 'M12 22a7 7 0 0 0 7-7c0-3-2-5-3-8-1 2-2 3-4 3 0-3-1-6-4-8 0 4-3 7-3 12a7 7 0 0 0 7 8z',
   star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
+  stairs: 'M4 20h4v-4h4v-4h4V8h4',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5',
+  swap: 'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+  hand: 'M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 13V9a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.5L3.5 14a1.6 1.6 0 0 1 2.7-1.7L8 14',
+  cap: 'M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9v6',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 20h8M10 17h4',
 };
 
 export function Icon({ name, size = 22, stroke = 2.2 }) {
@@ -47,9 +55,19 @@ export function TileIcon({ name, color = '#6ee7f9', size = 56 }) {
  * Cover art drawn from the song itself: its colour, and the opening of its melody as a ribbon of notes.
  * Every song gets a cover that is recognisably its own without needing any artwork.
  */
-export function Cover({ song, notes, size = 72, radius = 18 }) {
+const coverCache = new Map();
+function coverNotes(song) {
+  if (!coverCache.has(song.id)) {
+    let notes = [];
+    try { notes = compileSong(song).notes.filter((n) => n.hand !== 'L').slice(0, 14).map((n) => ({ midi: n.midi, t: n.t, d: n.d })); } catch (e) { /* no cover ribbon */ }
+    coverCache.set(song.id, notes);
+  }
+  return coverCache.get(song.id);
+}
+
+export function Cover({ song, size = 72, radius = 18 }) {
   const color = song.color || '#5b6cff';
-  const first = (notes || []).filter((n) => n.hand !== 'L').slice(0, 14);
+  const first = coverNotes(song);
   let pills = null;
   if (first.length > 2) {
     const lo = Math.min(...first.map((n) => n.midi)), hi = Math.max(...first.map((n) => n.midi));
@@ -72,7 +90,7 @@ export function Cover({ song, notes, size = 72, radius = 18 }) {
       <circle cx="84" cy="88" r="34" fill="#000" opacity=".12" />
       ${pills}
     </svg>
-    ${song.emoji ? html`<span class="cover-emoji" style=${{ fontSize: Math.round(size * 0.3) + 'px' }}>${song.emoji}</span>` : null}
+    ${song.emoji ? html`<span class="cover-emoji" style=${{ fontSize: Math.round(size * 0.24) + 'px' }}>${song.emoji}</span>` : null}
   </div>`;
 }
 
