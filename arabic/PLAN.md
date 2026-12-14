@@ -12,10 +12,11 @@ These are assumed below. Changing any of them changes the plan, so confirm or co
 | # | Assumed | Why | If it is wrong |
 | --- | --- | --- | --- |
 | 1 | The app teaches **Arabic** letters and reading | The address you chose is `arabic.…` | The engine, games and accounts are language-neutral; only `src/content/` and the right-to-left handling change |
-| 2 | Hosting is **Cloudflare Pages + D1** (free tier), with `arabic.islampoems.com` pointed at it by one CNAME record | Could not see how `islampoems.com` is hosted from here. Cloudflare gives static hosting, a small API and a database in one place, and a subdomain can point at it without moving the main site | Phase 1 is a plain static site and runs anywhere. Only Phase 2 (accounts and sync) depends on the host |
-| 3 | **You record the voice** in a built-in recording page; the browser's Arabic text-to-speech is only a stand-in until then | Correct, warm pronunciation is the whole point, and computer voices are unreliable on single letter sounds | With a Google Cloud key, a full placeholder voice set can be generated at build time instead |
-| 4 | Letters come in **sound-first groups of four** (section 4), not alif-ba-ta order | Lets a child read real words (ماما، بابا) in week one, and keeps the hard throat and emphatic letters for later | The order is one data file; a classic alif-ba-ta track can be offered as a second path |
-| 5 | Spoken instructions are in **English**, content in fully vowelled standard Arabic | Matches a child growing up with English around them | A per-child setting switches the instructions to Arabic |
+| 2 | Hosting is **Cloudflare Pages + D1** (free tier), with `arabic.islampoems.com` pointed at it by one CNAME record | Could not see how `islampoems.com` is hosted from here. Cloudflare gives static hosting, a small API and a database in one place, and a subdomain can point at it without moving the main site | Phase 1 is a plain static site and runs anywhere. Phases 2 and 3 (listening to words, accounts and sync) depend on the host |
+| 3 | **Voices are generated**, once, at build time with Google Cloud's Arabic voices, and you approve them by ear on a review page. Nobody records anything | You asked for ready-made voices. Recordings found on websites cannot be reused without a licence, and generated voices have none of that problem | Any other voice service slots in; clips are plain audio files |
+| 4 | **The app listens** to the child and checks what they said: our own model in the browser for letters and sounds, Whisper on Cloudflare for words (section 7) | You asked for it. This is the route with the best chance of working for a small child's Arabic | A paid scoring service is the fallback if one turns out to support Arabic |
+| 5 | Letters come in **sound-first groups of four** (section 4), not alif-ba-ta order | Lets a child read real words (ماما، بابا) in week one, and keeps the hard throat and emphatic letters for later | The order is one data file; a classic alif-ba-ta track can be offered as a second path |
+| 6 | Spoken instructions are in **English**, content in fully vowelled standard Arabic | Matches a child growing up with English around them | A per-child setting switches the instructions to Arabic |
 
 ## 2. What the reference app does, and what to take from it
 
@@ -23,7 +24,8 @@ The app is **Dojo Sparks** by ClassDojo; "Sparky" is its animated coach. What co
 sources: it is for ages 3 to 7, lessons run about 15 minutes, a child can do them alone, it covers letter sounds,
 pronunciation, tracing, blending, rhyming and vocabulary, it starts with common consonants and short vowels, it
 models each sound before asking the child to make it, it listens through the microphone, and parents get a
-progress view. It costs about $9.99 a month inside the ClassDojo app. The game details (slide a finger while
+progress view. It costs about $9.99 a month inside the ClassDojo app. ClassDojo does not do the listening
+itself: its own transparency note says the child's audio is sent to a specialist scoring company, SpeechSuper. The game details (slide a finger while
 saying the sound, feed the letter to the creature, tap cookies that each make a sound) come from your
 description; no published source describes them.
 
@@ -35,8 +37,9 @@ sound-by-sound blending has better evidence, and the app pushes upgrades.
 | --- | --- |
 | One coach character who models every sound, then the child tries | Chunk blending. Here blending is sound by sound, right to left |
 | Short loop: hear, say, trace, play, celebrate | 15-minute lessons. Aim for 6 to 8 minutes for this age |
-| Multi-sense practice: finger slides under the letters while the sound plays | Trusting speech recognition to mark a child right or wrong (section 7) |
-| Small steps from one sound to syllables to words | Upsells, adverts, outside links |
+| Multi-sense practice: finger slides under the letters while the sound plays | A listener that can tell a child they are wrong when they are right (section 7 guards against this) |
+| The app listens and answers what the child said | Upsells, adverts, outside links |
+| Small steps from one sound to syllables to words | |
 | Tracing where the finger may lift between strokes | |
 | Parent view of what was done and what is hard | |
 
@@ -71,7 +74,7 @@ it is a clean book hand with clear vowel marks; Fredoka for the few Latin words 
 3. *Lesson.* A fixed frame: back button behind a hold-to-exit, a progress bar of stars, the creature, the
    activity.
 4. *Celebration.* Stars earned, a new sticker, the streak calendar, the creature goes to sleep until tomorrow.
-5. *Grown-ups* (behind a PIN): children, reports, recording studio, settings.
+5. *Grown-ups* (behind a PIN): children, reports, settings.
 
 ### A lesson (6 to 8 minutes, 7 steps)
 
@@ -79,7 +82,7 @@ it is a clean book hand with clear vowel marks; Fredoka for the few Latin words 
 | --- | --- | --- |
 | 1. Warm-up | Two quick items the engine says are due | Spaced review |
 | 2. Meet | The creature shows a big letter, says its name and its sound, and a picture word appears (ب، بَ، بطة) | Model first |
-| 3. Say and slide | The child slides a finger under the letter, right to left; the sound plays as they slide. Then the microphone records them and plays it back next to the model | Say it aloud, hear yourself |
+| 3. Say and slide | The child slides a finger under the letter, right to left; the sound plays as they slide. Then the creature cups its ear, the child says it, and the app answers what it heard | Say it aloud and be heard |
 | 4. Trace | A firefly draws the letter, then the child traces it, then traces with less help | Writing and shape memory |
 | 5. Game | Feed the creature (always first for a new letter) | Hear a sound, find its letter |
 | 6. Game | One other game from the list below, chosen by the engine | Same skill, new setting |
@@ -94,16 +97,16 @@ Each is one component with the same contract (section 6), so games can be added 
 | Activity | How it plays | From |
 | --- | --- | --- |
 | **Meet** | Model the name, sound and picture word; tap to hear again | Phase 1 |
-| **Say and slide** | Finger slides right to left under the letter or word; each part sounds as the finger passes; record and play back | Phase 1 |
+| **Say and slide** | Finger slides right to left under the letter or word; each part sounds as the finger passes; then the child says it and the app listens | Phase 1, listening from Phase 2 |
 | **Trace** | Section 6 | Phase 1 |
 | **Feed the creature** | A sound plays; two to four letters sit on dates; drag the right one to its mouth. Wrong one: a gentle head-shake and the date hops back | Phase 1 |
 | **Lanterns** | Tap each lantern: it lights, shows its letter and plays its sound. Then "find بَ" | Phase 1 |
-| **Dot the letter** | The same boat shape becomes ب ت ث ن ي depending on the dots; the child places the dots for the sound they hear. Particular to Arabic and aimed at its most common confusion | Phase 3 |
-| **Catch the star** | Letters drift past on stars; tap the one you hear. Speed adapts | Phase 3 |
-| **Pairs** | Face-down cards; each flip plays its sound; match letter to letter, later letter to picture | Phase 3 |
-| **First sound** | Three pictures; which one starts with م? | Phase 3 |
-| **Sound train** | Carriages right to left, one sound each; slide across to blend, the whole word plays and its picture appears | Phase 4 |
-| **Word builder** | Drag letters into slots right to left; when the word is complete the separate letters slide together into their joined forms | Phase 4 |
+| **Dot the letter** | The same boat shape becomes ب ت ث ن ي depending on the dots; the child places the dots for the sound they hear. Particular to Arabic and aimed at its most common confusion | Phase 4 |
+| **Catch the star** | Letters drift past on stars; tap the one you hear. Speed adapts | Phase 4 |
+| **Pairs** | Face-down cards; each flip plays its sound; match letter to letter, later letter to picture | Phase 4 |
+| **First sound** | Three pictures; which one starts with م? | Phase 4 |
+| **Sound train** | Carriages right to left, one sound each; slide across to blend, the whole word plays and its picture appears | Phase 5 |
+| **Word builder** | Drag letters into slots right to left; when the word is complete the separate letters slide together into their joined forms | Phase 5 |
 
 **Errorless design:** after two wrong tries on an item, the wrong choices fade and the right one glows. The child
 always finishes on a success, and the engine still records that the item needed help.
@@ -111,7 +114,8 @@ always finishes on a success, and the engine still records that the item needed 
 ## 4. Curriculum
 
 Everything a child reads is fully vowelled. Sliding and building always run right to left. Each letter is taught
-with both its name and its sound.
+with both its name and its sound: "باء" then "بَ", "ألف" then "أَ". The sound is the consonant with a short,
+crisp fatha, because a bare consonant cannot be said clearly on its own.
 
 | World | Content | Lessons |
 | --- | --- | --- |
@@ -152,7 +156,8 @@ add the attribution when adding it), so they look the same on every device.
 ## 5. Progress: a lesson a day that adapts
 
 **What is tracked.** Each thing a child can know is an item: `L:ba` (hear the sound, find the letter), `N:ba`
-(name), `T:ba` (trace), `S:ba-a` (syllable), `W:bab` (word). Per child, each item has a box from 0 to 5.
+(name), `T:ba` (trace), `S:ba-a` (syllable), `W:bab` (word), `P:ba` (say it). Per child, each item has a box
+from 0 to 5. The "say it" items are tracked and reported but do not hold a child back (section 7).
 
 - Right on the first try: up one box. Needed help or was wrong: down one box, and it comes back later in the
   same lesson.
@@ -191,10 +196,12 @@ the tricky list, and the last ten lessons with accuracy.
 
 - **Vite + TypeScript + Preact.** Small, fast on old tablets, and typed content files catch mistakes.
 - **PWA:** installable to the home screen, works offline once loaded.
-- **Pointer Events** for all touch; **Web Audio** for effects; **MediaRecorder** for recordings.
+- **Pointer Events** for all touch; **Web Audio** for effects and microphone capture; **ONNX Runtime Web** to
+  run the listening model in the browser.
 - **Vitest** for the engine; **Playwright** (already in this environment) for play-through tests and
   screenshots.
-- **Cloudflare Pages** for the site, **Pages Functions** for the API, **D1** (SQLite) for data.
+- **Cloudflare Pages** for the site, **Pages Functions** for the API, **D1** (SQLite) for data, **Workers AI**
+  (Whisper) for hearing words.
 
 ### Layout in this repo
 
@@ -207,12 +214,16 @@ arabic/
     engine/                     progress.ts, composer.ts, difficulty.ts   (pure, no DOM, fully tested)
     activities/                 meet, slide, trace, feed, lanterns, …     (one folder each)
     creature/                   the SVG character and its moods
-    audio/                      player.ts (provider chain), sfx.ts, recorder.ts
+    audio/                      player.ts, sfx.ts, mic.ts
+    listen/                     listener.ts (one interface), engines/, verdict.ts
     content/                    letters.ts, lessons.ts, words.ts, clips.ts, strokes/*.json
     store/                      local.ts, sync.ts                         (same interface)
     ui/                         buttons, stars, confetti, theme.css
+  public/voice/                 generated clips
   functions/api/                Pages Functions
   migrations/                   D1 schema
+  tools/voices/                 generate clips from clips.ts
+  tools/listen/                 training, evaluation, export of the listening model
   tests/                        engine unit tests, play-through tests
 .github/workflows/arabic.yml    build, test, deploy on push to arabic/**
 ```
@@ -221,8 +232,8 @@ arabic/
 
 Nothing about Arabic is written into the engine or the games. `letters.ts` holds each letter's id, its four
 shapes, name, sound, group and picture word. `lessons.ts` lists the stones in order with their new items.
-`clips.ts` lists every audio clip the app can ask for, with the text to speak; it drives the audio player, the
-recording studio and the stand-in voice from one list.
+`clips.ts` lists every audio clip the app can ask for, with the text to speak; the voice generator, the review
+page and the audio player all read that one list.
 
 ### Activity contract
 
@@ -238,17 +249,22 @@ type ActivityProps = {
 
 The lesson runner owns the order, the progress bar and the exit; an activity only plays its round and reports.
 
-### Audio
+### Voices
 
-A clip is looked up in order: **your recording** (from the studio), then a **bundled clip** if one ships, then
-the **browser's Arabic voice**. The stand-in has not been tested on single vowelled letters and should be
-expected to be poor on some; it exists so the app is usable on day one. iPad and iPhone only play sound after a
-first touch, so the "Who is learning?" tap is what unlocks audio.
+Every clip is generated once from `clips.ts` and shipped as a file, so playing a lesson costs nothing and needs
+no voice service at run time.
 
-**Recording studio** (grown-ups area): the clip list grouped by lesson, each with the text to say, a record
-button, playback, and redo. Silence is trimmed and loudness evened out in the browser. About 200 short clips
-cover Worlds 1 and 2: letter names, letter sounds, vowelled syllables, picture words and a few dozen prompts and
-praises. The studio shows which lessons are fully voiced.
+- **Source:** Google Cloud Text-to-Speech, which has a range of Arabic voices and a free monthly allowance far
+  above what about 300 short clips use. It is reachable from the build environment. It needs an API key from
+  you, entered through the secure form, never pasted into chat.
+- **Per letter:** the name ("باء"), the sound ("بَ"), and the picture word ("بطة"). Then syllables, words, and the
+  English prompts and praise.
+- **Review page** (`/dev/voices`): every clip with a play button and a flag. You listen through once, about 15
+  minutes. Letter names and words are ordinary speech and should be good. Single sounds are where a generated
+  voice is most likely to slip; flagged clips are regenerated with another voice or spelling, or replaced with a
+  clean clip from an openly licensed dataset.
+- **Not used:** recordings lifted from websites or videos. They belong to whoever made them.
+- iPad and iPhone only play sound after a first touch, so the "Who is learning?" tap is what unlocks audio.
 
 ### Tracing
 
@@ -274,10 +290,10 @@ There is no ready-made stroke data for Arabic that could be confirmed, so the pa
 - A new device enters the family code once and is remembered by a long-lived, HttpOnly cookie. Share the code
   with your sister for your niece's tablet.
 - Children tap their avatar. No child ever types anything.
-- The grown-up PIN opens children, reports, studio and settings for 15 minutes.
+- The grown-up PIN opens children, reports and settings for 15 minutes.
 - Stored about a child: a nickname, an avatar, a colour, and their progress. No email, photo, date of birth,
-  analytics or third-party scripts. A child's own voice recordings stay on the device and are deleted when the
-  lesson ends; only the grown-up's studio clips are uploaded.
+  analytics or third-party scripts. The child's voice is never saved: letters and sounds are checked on the
+  tablet itself, and a spoken word is sent to the listening function, transcribed and discarded.
 - Code and PIN are stored hashed; wrong tries are rate-limited.
 
 ### Data and sync
@@ -288,7 +304,6 @@ devices    (id, family_id, token_hash, label, last_seen)
 children   (id, family_id, name, avatar, color, settings_json, created_at)
 items      (child_id, item_id, box, due_on, right, wrong, updated_at)       primary key (child_id, item_id)
 lessons    (id, child_id, lesson_id, kind, started_at, seconds, accuracy, stars)
-clips      (key, family_id, mime, bytes, updated_at)                        studio recordings, about 30 KB each
 ```
 
 The app is local-first: progress is saved on the device straight away and a lesson never waits on the network.
@@ -304,63 +319,139 @@ GET  /api/children                 POST, PATCH, DELETE need the grown-up cookie
 GET  /api/children/:id/state
 POST /api/children/:id/sync        lesson, items[]
 GET  /api/children/:id/report      grown-up
-GET  /api/clips                    list
-GET  /api/clips/:key               PUT, DELETE need the grown-up cookie
+POST /api/listen                   audio, expected word → what was heard; nothing stored
 ```
 
-`store/local.ts` and `store/sync.ts` share one interface, so Phase 1 ships on local storage alone and Phase 2
+`store/local.ts` and `store/sync.ts` share one interface, so Phase 1 ships on local storage alone and Phase 3
 adds sync without touching the lesson code.
 
 ## 7. Listening to the child
 
-The plan does **not** mark a child right or wrong by speech recognition. In-browser recognition is only
-partially supported on iPad and Android, Arabic support differs by browser, and nothing found suggests it copes
-with a four-year-old saying one letter sound. Even the reference app's recognition is questioned by reviewers.
-A wrong "try again" on a sound the child said correctly does more harm than no check.
+The app hears what the child says and answers it.
 
-Instead, "Say and slide" records the child and plays them back beside the model, which is what a teacher does:
-listen, then compare. A grown-up sitting alongside can tap a thumbs-up, which the report shows.
+### Why it is harder than it looks, and why it is still doable
 
-Later, as an experiment behind a setting: whole-word recognition (not single sounds) on devices that support
-it, used only to add praise, never to block.
+- Dojo Sparks does not do this itself. It pays a specialist company, SpeechSuper, whose published language list
+  (eight languages) does not include Arabic. Even so, an independent reviewer found the listening did not work
+  as advertised.
+- Microsoft's pronunciation scoring accepts Arabic, but a report from a developer says its per-sound scores
+  come back empty for Arabic.
+- General Arabic recognisers are trained on adults speaking sentences. On single vowelled letters, a study
+  measured an off-the-shelf Arabic model at 35 to 37% correct, rising to 65% once trained on that kind of
+  recording.
+- What makes it doable: a public collection of Arabic letters spoken by children aged 3 to 12 now exists
+  (Abjad-Kids, about 46,000 clips), and the app has an easier job than those studies. It never has to work out
+  *what* was said from nothing. It knows the answer and only has to decide "was that بَ, or not?"
+
+So there is no service to plug in for Arabic. We train a small model of our own.
+
+### "The shape of the sound"
+
+Comparing the child's sound to a reference recording is the right instinct, and it is built first because it is
+quick. Done literally (line the two sounds up and measure the difference) it has two known weaknesses: a
+child's voice is shaped differently from an adult's reference, and ب, ت and ث differ for only a few hundredths
+of a second. A trained model is the same idea with the shape learned from thousands of children instead of one
+recording. Both are measured side by side and the better one ships.
+
+### Three engines behind one interface
+
+```ts
+listener.check(audio, target, lookalikes) → { verdict: 'match' | 'unsure' | 'different' | 'silence', heard? }
+```
+
+| What is said | Engine | Where it runs |
+| --- | --- | --- |
+| Letter names (باء) and sounds (بَ) | Our own small model, trained on children's recordings | In the browser. Nothing leaves the tablet, it works offline, it costs nothing |
+| Words and phrases (بطة، قمر) | Whisper on Cloudflare Workers AI; the transcript is compared with the target after removing vowel marks and spelling variants | Cloudflare. The free daily allowance is about 200 minutes of audio |
+| Comparison only | The reference-matching baseline, and any paid scoring service that confirms Arabic | Used in testing to judge the others |
+
+**The model.** Training data: Abjad-Kids for letter names; the Horouf collection of vowelled letters (available
+from its authors on request) for sounds; our own generated voices; all stretched toward children's pitch and
+mixed with room noise. Two sizes are tried: a tiny network that trains on an ordinary processor, and a larger
+one built on a pretrained speech model that needs a few hours on a free GPU notebook (Kaggle or Colab) or your
+Mac mini. The result is exported to run in the browser and loads in the background after the first screen.
+Budget: 15 MB or less.
+
+**Before training:** check each dataset's licence and that the vowelled-sound data can be obtained. If it
+cannot, sounds are trained from generated and pitch-shifted voices alone, which will be weaker than names.
+
+### How the app answers
+
+| Verdict | What the child sees |
+| --- | --- |
+| Match | The creature cheers, a star |
+| Unsure | The creature says it again and cups its ear for one more try, then moves on with praise |
+| Different, and sure of it | "I heard تَ. Listen: بَ." One more try, then move on |
+| Silence | A gentle prompt. If the microphone is refused, speaking steps are skipped |
+
+The settings lean toward accepting. A missed mistake costs little; telling a four-year-old she is wrong when she
+is right costs a lot. For the same reason "say it" results are reported to you but do not hold up the path
+until the numbers below are met, and the throat and emphatic letters are always judged gently.
+
+### Proving it
+
+- A test set of children the model has never heard, split by speaker.
+- **Targets:** at least 90% of correct attempts accepted, and at least 70% of wrong-letter attempts caught among
+  look-alikes and sound-alikes.
+- A ten-minute try with your daughter on the tablet, with a grown-up screen showing what the app heard.
+- The results go in `tools/listen/REPORT.md`, per letter. Where a letter misses the target it stays in gentle
+  mode (it never says "different"), and the report says so.
+
+This is the one part of the plan whose outcome is not known in advance. Letter names and words are likely to
+work well. Single sounds are the open question, and the plan measures them before relying on them.
 
 ## 8. Phases
 
 **Phase 1: a real lesson on a tablet.** Static site, no server.
-- Scaffold, theme, creature, audio player with the stand-in voice, sound effects.
+- Scaffold, theme, creature, sound effects.
+- Generated voices for groups 1 and 2, with the review page.
 - "Who is learning?" with profiles on the device; garden path; lesson runner; celebration.
-- Activities: Meet, Say and slide, Trace, Feed the creature, Lanterns.
+- Activities: Meet, Say and slide (the child says it and the creature cheers; no checking yet), Trace, Feed the
+  creature, Lanterns.
 - Groups 1 and 2 (eight letters) with stroke paths, lessons and gates.
 - Progress engine with boxes, daily lesson, practice days, streak calendar.
 - *Done when:* engine unit tests pass; a Playwright run plays a whole lesson by touch at phone and tablet
-  sizes with no console errors; the stroke contact sheet has been checked by eye; a second day offers the next
-  stone and a failed day offers a practice day.
+  sizes with no console errors; the stroke contact sheet and the voices have been checked; a second day offers
+  the next stone and a failed day offers a practice day.
+- *Needs from you:* a Google Cloud API key for the voices; a listen through the review page.
 
-**Phase 2: family, devices, grown-ups.**
-- Cloudflare project, D1 schema, API, family code, PIN, sync.
+**Phase 2: listening.**
+- Microphone capture, the listener interface and the verdict rules.
+- Data and licences checked; evaluation harness; the reference-matching baseline; both model sizes trained and
+  measured; the best one exported to the browser.
+- Cloudflare project with the site and `/api/listen` for words; `arabic.islampoems.com` live.
+- Grown-up "what did it hear" screen.
+- *Done when:* `tools/listen/REPORT.md` shows per-letter results against the targets; the lesson answers a
+  spoken letter on an iPad and an Android tablet; turning the microphone off skips speaking steps cleanly.
+- *Needs from you:* a Cloudflare account, an API token saved as a repository secret, one CNAME record, and
+  either a free Kaggle or Colab account or time on the Mac mini for training.
+
+**Phase 3: family, devices, grown-ups.**
+- D1 schema, API, family code, PIN, sync.
 - Grown-ups area: add and edit children, report, settings (lessons per day, instruction language, tracing
-  ease).
-- Recording studio; recorded clips replace the stand-in voice.
-- Deploy workflow; `arabic.islampoems.com` live.
-- *Done when:* a lesson finished on one device appears on another; the report matches what was played; a clip
-  recorded in the studio is what the lesson plays; API tests cover wrong code, wrong PIN and rate limits.
-- *Needs from you:* a Cloudflare account, an API token saved as a repository secret, and one CNAME record.
+  ease, listening on or off).
+- *Done when:* a lesson finished on one device appears on another; the report matches what was played; API
+  tests cover wrong code, wrong PIN and rate limits.
 
-**Phase 3: the whole alphabet.**
-- Groups 3 to 7 with stroke paths. Dot the letter, Catch the star, Pairs, First sound. Sticker book. Skip-ahead
-  check. Free-play corner.
+**Phase 4: the whole alphabet.**
+- Groups 3 to 7 with stroke paths and voices. Dot the letter, Catch the star, Pairs, First sound. Sticker book.
+  Skip-ahead check. Free-play corner. Listening model extended and re-measured for all 28 letters.
 
-**Phase 4: reading.**
-- Worlds 2 and 4: short vowels, Sound train, Word builder with the joining animation, picture words.
+**Phase 5: reading.**
+- Worlds 2 and 4: short vowels, Sound train, Word builder with the joining animation, picture words, spoken
+  words checked.
 
-**Phase 5: joining and marks.**
-- Worlds 3 and 5. Tracing of joined forms. Optional whole-word listening experiment.
+**Phase 6: joining and marks.**
+- Worlds 3 and 5. Tracing of joined forms.
 
 ## 9. Risks
 
 | Risk | Handling |
 | --- | --- |
-| Stand-in voice mispronounces letters | Record the first eight letters before your daughter's first lesson; the studio makes that about ten minutes |
+| The listener cannot tell single sounds apart well enough | Measured per letter before it is relied on; weak letters stay in gentle mode; names and words carry the speaking practice meanwhile |
+| A dataset's licence does not allow this use, or the vowelled-sound data is not released | Checked first in Phase 2; fall back to generated and pitch-shifted voices for training |
+| A generated voice mispronounces a sound | Your review page; regenerate or swap the clip |
+| The model is too heavy for an old tablet | 15 MB budget, loaded in the background; the tiny model is the fallback |
 | Hand-authored stroke paths look wrong | Contact sheet over the real glyph, your review of each group before it ships |
 | Tracing too strict or too loose for small fingers | Tolerance is a setting; tune it by watching her do the first lessons |
 | A child races through by tapping everything | "Helped" answers do not raise the box, so the engine still schedules the review |
@@ -375,7 +466,14 @@ it, used only to add praise, never to block.
 - Teach Your Monster to Read overview: https://www.teachyourmonster.org/?p=917
 - Arabic alphabet apps (store listings): https://apps.apple.com/fi/app/abjad/id570214181,
   https://apps.apple.com/app/id1441941213, https://apps.apple.com/us/app/arabic-for-kids-alphabet/id6467179976
-- Speech recognition support: https://caniuse.com/speech-recognition
+- Who does Dojo Sparks' listening: https://help.classdojo.com/hc/en-us/articles/34969247491341-Parent-AI-Transparency-Note
+- SpeechSuper pricing and languages: https://www.speechsuper.com/pricing.html
+- Microsoft scoring and Arabic: https://learn.microsoft.com/en-au/answers/questions/2283242/azure-speech-pronunciation-assessment-empty-phonem
+- Single vowelled letters, 35 to 37% then 65% (Horouf): https://arxiv.org/abs/2508.19587
+- Abjad-Kids children's recordings: https://arxiv.org/pdf/2603.20255 and https://huggingface.co/datasets/Aziz-snoubra/Abjad-Kids
+- Whisper on Cloudflare: https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo and
+  https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Google Cloud Arabic voices: https://cloud.google.com/text-to-speech/docs/voices
 - Noorani Qaida order: https://www.quransheikh.com/noorani-qaida-rules-in-english/
 
 These pages could only be read through search summaries from this environment, not opened directly.
