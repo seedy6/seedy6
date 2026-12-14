@@ -1,22 +1,33 @@
-# Huroof Garden: an Arabic letters and reading app for children
+# حديقة الحروف (Huroof Garden): an Arabic letters and reading app for children
 
-Working title. Target address: `arabic.islampoems.com`. This file is the build plan; nothing is built yet.
+Working title. Address: `arabic.islampoems.com`. This file is the build plan; nothing is built yet.
 
-**How to use this plan:** open a session on this repo and say "Build Phase 1 from `arabic/PLAN.md`". Each
-phase below ends in something a child can use, and lists the checks that prove it works.
+**How to use this plan:** say "Build Phase 1 from this plan". Each phase below ends in something a child can use,
+and lists the checks that prove it works.
 
-## 1. Decisions to confirm
+## 1. Decisions
 
-These are assumed below. Changing any of them changes the plan, so confirm or correct them before building.
+Settled with you:
 
-| # | Assumed | Why | If it is wrong |
-| --- | --- | --- | --- |
-| 1 | The app teaches **Arabic** letters and reading | The address you chose is `arabic.…` | The engine, games and accounts are language-neutral; only `src/content/` and the right-to-left handling change |
-| 2 | Hosting is **Cloudflare Pages + D1** (free tier), with `arabic.islampoems.com` pointed at it by one CNAME record | Could not see how `islampoems.com` is hosted from here. Cloudflare gives static hosting, a small API and a database in one place, and a subdomain can point at it without moving the main site | Phase 1 is a plain static site and runs anywhere. Phases 2 and 3 (listening to words, accounts and sync) depend on the host |
-| 3 | **Voices are generated**, once, at build time with Google Cloud's Arabic voices, and you approve them by ear on a review page. Nobody records anything | You asked for ready-made voices. Recordings found on websites cannot be reused without a licence, and generated voices have none of that problem | Any other voice service slots in; clips are plain audio files |
-| 4 | **The app listens** to the child and checks what they said: our own model in the browser for letters and sounds, Whisper on Cloudflare for words (section 7) | You asked for it. This is the route with the best chance of working for a small child's Arabic | A paid scoring service is the fallback if one turns out to support Arabic |
-| 5 | Letters come in **sound-first groups of four** (section 4), not alif-ba-ta order | Lets a child read real words (ماما، بابا) in week one, and keeps the hard throat and emphatic letters for later | The order is one data file; a classic alif-ba-ta track can be offered as a second path |
-| 6 | Spoken instructions are in **English**, content in fully vowelled standard Arabic | Matches a child growing up with English around them | A per-child setting switches the instructions to Arabic |
+| Decision | Detail |
+| --- | --- |
+| Language | Arabic. Every word on screen and every spoken prompt is Arabic, in the grown-ups area too. The whole app runs right to left |
+| Letter order | The alphabet in its normal order: ا ب ت ث … ي |
+| Hosting | Cloudflare, on your account, the way `gastro.islampoems.com` is done: one Worker serves the site and its API, with `arabic.islampoems.com` set as its custom domain in the config. No DNS step by hand |
+| Voices | Generated, never recorded by you. Gemini's voice model with the key Ponder already uses, and the free Arabic voices of the Edge service that NewsBrief uses as a second source |
+| Listening | The app hears the child and checks what was said (section 7) |
+
+Found in your other projects, and used below:
+
+- All the `islampoems.com` apps live in `cortana-stage-0/apps/`. Some run on Cloudflare alone (Gastro Guide:
+  Worker, storage, rate limit, secrets set by a script; Tekken Clinic: D1 database). Others run on the Mac mini.
+- The Google key for voices is the Gemini key (`GEMINI_API_KEY`) that Ponder uses with
+  `gemini-2.5-flash-preview-tts`. It is not in any repository, which is right; it sits in a `.env` on the Mac
+  mini. The build session gets it through the secure key form, or the voice script is run on the mini.
+- Publishing uses `npx wrangler` from the Mac, or the `CLOUDFLARE_API_TOKEN` repository secret in CI.
+
+One thing left to choose: **where the code lives.** Recommended: `apps/arabic` in `cortana-stage-0`, beside
+your other apps and their conventions. This plan was written in `seedy6/seedy6`, which is a public repository.
 
 ## 2. What the reference app does, and what to take from it
 
@@ -65,7 +76,13 @@ calmer motion when the device asks for reduced motion. All art is SVG and CSS ma
 synthesised with Web Audio, as in the other projects in this repo.
 
 **Fonts** (open licence, bundled, no outside requests): Noto Naskh Arabic for the letters being taught, because
-it is a clean book hand with clear vowel marks; Fredoka for the few Latin words grown-ups see.
+it is a clean book hand with clear vowel marks; a rounded Arabic face (Baloo Bhaijaan 2) for buttons and the
+grown-ups area.
+
+**Language:** standard Arabic, fully vowelled wherever a child reads it. The path, progress bars, sliding and
+word building all run right to left. Arabic addresses a boy and a girl differently (أَحْسَنْتَ / أَحْسَنْتِ, قُلْ / قُولِي),
+so each child's profile says which, and prompts use "we" forms that suit everyone wherever they can
+(هَيَّا نَقُول، هَيَّا نَرْسُم), which keeps the number of clips down.
 
 **Screens:**
 
@@ -101,7 +118,7 @@ Each is one component with the same contract (section 6), so games can be added 
 | **Trace** | Section 6 | Phase 1 |
 | **Feed the creature** | A sound plays; two to four letters sit on dates; drag the right one to its mouth. Wrong one: a gentle head-shake and the date hops back | Phase 1 |
 | **Lanterns** | Tap each lantern: it lights, shows its letter and plays its sound. Then "find بَ" | Phase 1 |
-| **Dot the letter** | The same boat shape becomes ب ت ث ن ي depending on the dots; the child places the dots for the sound they hear. Particular to Arabic and aimed at its most common confusion | Phase 4 |
+| **Dot the letter** | The same shape becomes ب ت ث, or ج ح خ, depending on the dots; the child places the dots for the sound they hear. Needed from the first week, because alphabet order brings these look-alikes together | Phase 1 |
 | **Catch the star** | Letters drift past on stars; tap the one you hear. Speed adapts | Phase 4 |
 | **Pairs** | Face-down cards; each flip plays its sound; match letter to letter, later letter to picture | Phase 4 |
 | **First sound** | Three pictures; which one starts with م? | Phase 4 |
@@ -126,17 +143,21 @@ crisp fatha, because a bare consonant cannot be said clearly on its own.
 | 5. Marks | Sukoon, shaddah, tanween; longer words | about 12 |
 | 6. Reading | Short phrases and sentences. Later: familiar phrases such as the Basmala | later |
 
-**World 1 groups** (one letter per lesson, a gate after every four):
+**World 1 groups** (one letter per lesson, alphabet order, a gate after each family of shapes):
 
-| Group | Letters | Note |
-| --- | --- | --- |
-| 1 | ا ب م ل | Easy sounds, unlike shapes; gives ماما and بابا |
-| 2 | ت ن د ر | First dot contrasts with ب |
-| 3 | س ك ف و | |
-| 4 | ي ه ج ز | |
-| 5 | ث ذ ش ح | Shapes already known, new dots |
-| 6 | خ ع غ ق | Throat letters |
-| 7 | ص ض ط ظ | Emphatic letters |
+| Group | Letters |
+| --- | --- |
+| 1 | ا ب ت ث |
+| 2 | ج ح خ |
+| 3 | د ذ ر ز |
+| 4 | س ش ص ض |
+| 5 | ط ظ ع غ |
+| 6 | ف ق ك ل |
+| 7 | م ن ه و ي |
+
+Alphabet order puts look-alikes side by side, so telling them apart by their dots is taught head-on from the
+second lesson. Each gate ends with a real word made only of letters met so far, where one exists (after group
+1: بَابَا، بَاب), so reading starts early even though the full reading worlds come later.
 
 Saying the throat and emphatic letters well takes years. The app teaches a child to recognise them and never
 holds progress back on producing them.
@@ -200,8 +221,9 @@ the tricky list, and the last ten lessons with accuracy.
   run the listening model in the browser.
 - **Vitest** for the engine; **Playwright** (already in this environment) for play-through tests and
   screenshots.
-- **Cloudflare Pages** for the site, **Pages Functions** for the API, **D1** (SQLite) for data, **Workers AI**
-  (Whisper) for hearing words.
+- **One Cloudflare Worker** serving the built site and the API, as Gastro Guide does; **D1** (SQLite) for data;
+  **Workers AI** (Whisper) for hearing words; Cloudflare's rate-limit binding for wrong codes.
+- Not the shared PocketBase: a child in another house should not depend on the Mac mini being up.
 
 ### Layout in this repo
 
@@ -220,12 +242,13 @@ arabic/
     store/                      local.ts, sync.ts                         (same interface)
     ui/                         buttons, stars, confetti, theme.css
   public/voice/                 generated clips
-  functions/api/                Pages Functions
+  worker/                       the API
   migrations/                   D1 schema
+  deploy/                       wrangler.toml, publish.sh, set-codes.sh
   tools/voices/                 generate clips from clips.ts
   tools/listen/                 training, evaluation, export of the listening model
   tests/                        engine unit tests, play-through tests
-.github/workflows/arabic.yml    build, test, deploy on push to arabic/**
+.github/workflows/arabic.yml    build and test on push; deploy when CLOUDFLARE_API_TOKEN is set
 ```
 
 ### Content as data
@@ -254,17 +277,16 @@ The lesson runner owns the order, the progress bar and the exit; an activity onl
 Every clip is generated once from `clips.ts` and shipped as a file, so playing a lesson costs nothing and needs
 no voice service at run time.
 
-- **Source:** Google Cloud Text-to-Speech, which has a range of Arabic voices and a free monthly allowance far
-  above what about 300 short clips use. It is reachable from the build environment. It needs an API key from
-  you, entered through the secure form, never pasted into chat.
+- **Source:** Gemini's voice model, the one Ponder uses. It takes a direction as well as the text ("warm, slow,
+  clear, speaking to a small child"), which suits this. Its address is reachable from the build environment.
+- **Second source:** the Edge service's Arabic voices, free and keyless, already used by NewsBrief.
 - **Per letter:** the name ("باء"), the sound ("بَ"), and the picture word ("بطة"). Then syllables, words, and the
-  English prompts and praise.
+  Arabic prompts and praise, with the boy and girl forms where they differ.
 - **Review page** (`/dev/voices`): every clip with a play button and a flag. You listen through once, about 15
-  minutes. Letter names and words are ordinary speech and should be good. Single sounds are where a generated
-  voice is most likely to slip; flagged clips are regenerated with another voice or spelling, or replaced with a
-  clean clip from an openly licensed dataset.
+  minutes. Names, words and prompts are ordinary speech and should be good. Single sounds are where a generated
+  voice is most likely to slip; flagged clips are regenerated with the other source or another spelling.
 - **Not used:** recordings lifted from websites or videos. They belong to whoever made them.
-- iPad and iPhone only play sound after a first touch, so the "Who is learning?" tap is what unlocks audio.
+- iPad and iPhone only play sound after a first touch, so the first tap on an avatar is what unlocks audio.
 
 ### Tracing
 
@@ -285,23 +307,22 @@ There is no ready-made stroke data for Arabic that could be confirmed, so the pa
 
 ### Accounts without passwords for children
 
-- One **family**. On a fresh deployment the first visitor who knows the `SETUP_SECRET` (a deployment variable)
-  sets a **family code** (three words) and a **grown-up PIN**.
+- One **family**. The family code (three words) and the grown-up PIN are set as Worker secrets by
+  `deploy/set-codes.sh`, the way Gastro Guide sets its passcode.
 - A new device enters the family code once and is remembered by a long-lived, HttpOnly cookie. Share the code
   with your sister for your niece's tablet.
 - Children tap their avatar. No child ever types anything.
 - The grown-up PIN opens children, reports and settings for 15 minutes.
-- Stored about a child: a nickname, an avatar, a colour, and their progress. No email, photo, date of birth,
+- Stored about a child: a nickname, boy or girl (for the grammar), an avatar, a colour, and their progress. No email, photo, date of birth,
   analytics or third-party scripts. The child's voice is never saved: letters and sounds are checked on the
   tablet itself, and a spoken word is sent to the listening function, transcribed and discarded.
-- Code and PIN are stored hashed; wrong tries are rate-limited.
+- Wrong tries are limited to ten a minute per address.
 
 ### Data and sync
 
 ```
-families   (id, code_hash, pin_hash, created_at)
-devices    (id, family_id, token_hash, label, last_seen)
-children   (id, family_id, name, avatar, color, settings_json, created_at)
+devices    (id, token_hash, label, last_seen)
+children   (id, name, gender, avatar, color, settings_json, created_at)
 items      (child_id, item_id, box, due_on, right, wrong, updated_at)       primary key (child_id, item_id)
 lessons    (id, child_id, lesson_id, kind, started_at, seconds, accuracy, stars)
 ```
@@ -312,7 +333,6 @@ row with the later `updated_at`, and returns the merged state. A child can there
 tablet.
 
 ```
-POST /api/setup                    secret, code, pin
 POST /api/join                     code                 → device cookie
 POST /api/grownup                  pin                  → 15-minute cookie
 GET  /api/children                 POST, PATCH, DELETE need the grown-up cookie
@@ -363,13 +383,13 @@ listener.check(audio, target, lookalikes) → { verdict: 'match' | 'unsure' | 'd
 | --- | --- | --- |
 | Letter names (باء) and sounds (بَ) | Our own small model, trained on children's recordings | In the browser. Nothing leaves the tablet, it works offline, it costs nothing |
 | Words and phrases (بطة، قمر) | Whisper on Cloudflare Workers AI; the transcript is compared with the target after removing vowel marks and spelling variants | Cloudflare. The free daily allowance is about 200 minutes of audio |
+| Also tested | Gemini, which can be sent the clip and asked what the child said. Your key already covers it. It would mean the child's audio going to Google, so it ships only if it clearly beats the others | Google |
 | Comparison only | The reference-matching baseline, and any paid scoring service that confirms Arabic | Used in testing to judge the others |
 
 **The model.** Training data: Abjad-Kids for letter names; the Horouf collection of vowelled letters (available
 from its authors on request) for sounds; our own generated voices; all stretched toward children's pitch and
 mixed with room noise. Two sizes are tried: a tiny network that trains on an ordinary processor, and a larger
-one built on a pretrained speech model that needs a few hours on a free GPU notebook (Kaggle or Colab) or your
-Mac mini. The result is exported to run in the browser and loads in the background after the first screen.
+one built on a pretrained speech model that needs a few hours on the Mac mini or a free GPU notebook. The result is exported to run in the browser and loads in the background after the first screen.
 Budget: 15 MB or less.
 
 **Before training:** check each dataset's licence and that the vowelled-sound data can be obtained. If it
@@ -398,43 +418,46 @@ until the numbers below are met, and the throat and emphatic letters are always 
   mode (it never says "different"), and the report says so.
 
 This is the one part of the plan whose outcome is not known in advance. Letter names and words are likely to
-work well. Single sounds are the open question, and the plan measures them before relying on them.
+work well. Single sounds are the open question, and alphabet order means the hardest pairs to tell apart by
+ear (ب ت ث, then ج ح خ) come in the first two weeks. The plan measures them before relying on them.
 
 ## 8. Phases
 
 **Phase 1: a real lesson on a tablet.** Static site, no server.
 - Scaffold, theme, creature, sound effects.
-- Generated voices for groups 1 and 2, with the review page.
+- Generated voices for groups 1 and 2 and the Arabic prompts, with the review page.
 - "Who is learning?" with profiles on the device; garden path; lesson runner; celebration.
 - Activities: Meet, Say and slide (the child says it and the creature cheers; no checking yet), Trace, Feed the
-  creature, Lanterns.
-- Groups 1 and 2 (eight letters) with stroke paths, lessons and gates.
+  creature, Lanterns, Dot the letter.
+- Groups 1 and 2 (ا ب ت ث ج ح خ) with stroke paths, lessons and gates.
+- Arabic and right to left throughout.
 - Progress engine with boxes, daily lesson, practice days, streak calendar.
 - *Done when:* engine unit tests pass; a Playwright run plays a whole lesson by touch at phone and tablet
   sizes with no console errors; the stroke contact sheet and the voices have been checked; a second day offers
   the next stone and a failed day offers a practice day.
-- *Needs from you:* a Google Cloud API key for the voices; a listen through the review page.
+- *Needs from you:* the Gemini key through the secure form (or run the voice script on the mini); a listen
+  through the review page; the picture words checked.
 
 **Phase 2: listening.**
 - Microphone capture, the listener interface and the verdict rules.
 - Data and licences checked; evaluation harness; the reference-matching baseline; both model sizes trained and
   measured; the best one exported to the browser.
-- Cloudflare project with the site and `/api/listen` for words; `arabic.islampoems.com` live.
+- The Worker with the site and `/api/listen` for words; `arabic.islampoems.com` live.
 - Grown-up "what did it hear" screen.
 - *Done when:* `tools/listen/REPORT.md` shows per-letter results against the targets; the lesson answers a
   spoken letter on an iPad and an Android tablet; turning the microphone off skips speaking steps cleanly.
-- *Needs from you:* a Cloudflare account, an API token saved as a repository secret, one CNAME record, and
-  either a free Kaggle or Colab account or time on the Mac mini for training.
+- *Needs from you:* one `deploy/publish.sh` run from the Mac (or the Cloudflare token as a repository secret),
+  and time on the Mac mini for training.
 
 **Phase 3: family, devices, grown-ups.**
-- D1 schema, API, family code, PIN, sync.
-- Grown-ups area: add and edit children, report, settings (lessons per day, instruction language, tracing
-  ease, listening on or off).
+- D1 schema, API, family code and PIN (`deploy/set-codes.sh`), sync.
+- Grown-ups area: add and edit children, report, settings (lessons per day, tracing ease, listening on
+  or off).
 - *Done when:* a lesson finished on one device appears on another; the report matches what was played; API
   tests cover wrong code, wrong PIN and rate limits.
 
 **Phase 4: the whole alphabet.**
-- Groups 3 to 7 with stroke paths and voices. Dot the letter, Catch the star, Pairs, First sound. Sticker book.
+- Groups 3 to 7 with stroke paths and voices. Catch the star, Pairs, First sound. Sticker book.
   Skip-ahead check. Free-play corner. Listening model extended and re-measured for all 28 letters.
 
 **Phase 5: reading.**
@@ -455,7 +478,7 @@ work well. Single sounds are the open question, and the plan measures them befor
 | Hand-authored stroke paths look wrong | Contact sheet over the real glyph, your review of each group before it ships |
 | Tracing too strict or too loose for small fingers | Tolerance is a setting; tune it by watching her do the first lessons |
 | A child races through by tapping everything | "Helped" answers do not raise the box, so the engine still schedules the review |
-| Word list or letter order not what you would teach | Both are single data files, reviewed by you in Phase 1 |
+| Picture words or prompt wording not what you would say | Single data files, reviewed by you in Phase 1 |
 
 ## Sources
 
@@ -473,7 +496,8 @@ work well. Single sounds are the open question, and the plan measures them befor
 - Abjad-Kids children's recordings: https://arxiv.org/pdf/2603.20255 and https://huggingface.co/datasets/Aziz-snoubra/Abjad-Kids
 - Whisper on Cloudflare: https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo and
   https://developers.cloudflare.com/workers-ai/platform/pricing/
-- Google Cloud Arabic voices: https://cloud.google.com/text-to-speech/docs/voices
+- Your own projects, read for hosting and voices: `cortana-stage-0` (Gastro Guide, Tekken Clinic, Ponder,
+  NewsBrief) and `lingo`
 - Noorani Qaida order: https://www.quransheikh.com/noorani-qaida-rules-in-english/
 
 These pages could only be read through search summaries from this environment, not opened directly.
