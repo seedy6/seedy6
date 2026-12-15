@@ -411,13 +411,33 @@ export class NoteTracker {
 // ---- Calibration -----------------------------------------------------------------------------------
 
 /**
- * Records what one key sounds like. Feed it frames while the person holds the key; it keeps the
- * frames from the loud, steady part after the strike and averages their spectra.
+ * Records what one key sounds like, during calibration.
+ *
+ * Built for playing the keys one after another in a room that is not silent:
+ *  - it waits for a fresh strike (the sound must jump up), so the previous key still ringing, or a
+ *    steady noise, does not start a recording;
+ *  - when told which key it is waiting for, it checks the strike sounds like that key and not a
+ *    neighbour or a voice before recording it ('rejected' otherwise, and it keeps listening);
+ *  - it takes out whatever was already sounding just before the strike, so the previous key's
+ *    ring does not end up in this key's recording.
  */
 export class KeyRecorder {
-  constructor(analyzer, noiseLevel) {
+  /**
+   * @param opts.target        MIDI note the person was asked to play (enables the pitch check)
+   * @param opts.reference     {midi: Float32Array} templates to check the pitch against
+   * @param opts.force         record the next strike without checking it
+   * @param opts.minMatch      how much like the reference a sound must be to count as a key at all
+   * @param opts.recordSeconds how long to listen after the strike
+   */
+  constructor(analyzer, noiseLevel, opts = {}) {
     this.analyzer = analyzer;
     this.noiseLevel = noiseLevel;
+    this.target = opts.target ?? null;
+    this.reference = opts.reference || null;
+    this.force = !!opts.force;
+    this.minMatch = opts.minMatch ?? KeyRecorder.MIN_MATCH;
+    this.recordSeconds = opts.recordSeconds ?? 0.35;
+    this.v = new Float32Array(NUM_BANDS);
     this.reset();
   }
 
@@ -427,47 +447,140 @@ export class KeyRecorder {
     this.peak = 0;
     this.started = -1;
     this.armed = 0;
+    this.baseline = null;
+    this.history = []; // recent frames before a strike: {total, spectrum}
+    this.blocked = false;
+    this.rejected = null;
   }
 
-  /** Returns 'waiting' | 'recording' | 'done'. */
+  /** Returns 'waiting' | 'rejected' | 'recording' | 'done'. */
   feed(samples, time, offset = 0) {
     const { bands } = this.analyzer.analyze(samples, offset);
     // Sound above the room's own noise, band by band (so a fan or hum does not hide a quiet key).
+    const v = this.v;
     let total = 0;
-    for (let b = 0; b < NUM_BANDS; b++) { const x = bands[b] - 1.5 * this.noiseSpectrum(b); if (x > 0) total += x; }
-    if (this.started < 0) {
-      const loud = total > this.noiseLevel * (this.noise ? 0.5 : 4);
-      this.armed = loud ? (this.armed || 0) + 1 : 0;
-      if (this.armed >= 2) { this.started = time; this.peak = total; }
-      return 'waiting';
-    }
+    for (let b = 0; b < NUM_BANDS; b++) { const x = bands[b] - 1.5 * this.noiseSpectrum(b); v[b] = x > 0 ? x : 0; total += v[b]; }
+    if (this.started < 0) return this.listen(v, total, time);
     if (total > this.peak) this.peak = total;
     const age = time - this.started;
-    // Skip the hammer's thump (first 40 ms), then collect ~0.4 s while the note is still strong.
+    // Skip the hammer's thump (first 40 ms), then collect while the note is still strong.
     if (age > 0.04 && total > this.peak * 0.2) {
-      for (let b = 0; b < NUM_BANDS; b++) this.sum[b] += Math.max(0, bands[b] - this.noiseSpectrum(b));
+      const base = this.baseline;
+      for (let b = 0; b < NUM_BANDS; b++) { const x = v[b] - (base ? base[b] : 0); if (x > 0) this.sum[b] += x; }
       this.frames++;
     }
-    if (age > 0.5 || (age > 0.1 && total < this.peak * 0.2)) return this.frames >= 3 ? 'done' : (this.reset(), 'waiting');
+    if (age > this.recordSeconds || (age > 0.1 && total < this.peak * 0.2)) {
+      if (this.frames < 3) { this.reset(); return 'waiting'; }
+      // Now that the whole note is in, check it is the key we asked for.
+      if (this.target != null && this.reference && !this.force) {
+        const verdict = this.check(this.template());
+        if (!verdict.ok) {
+          const peak = this.peak;
+          this.reset();
+          this.rejected = verdict;
+          this.blocked = true; this.blockPeak = peak; this.blockAt = time;
+          return 'rejected';
+        }
+      }
+      return 'done';
+    }
     return 'recording';
+  }
+
+  listen(v, total, time) {
+    const hist = this.history;
+    const push = () => {
+      hist.push({ total, spectrum: Float32Array.from(v) });
+      if (hist.length > 6) hist.shift();
+    };
+    // Listen for a moment first: a strike is judged against what was sounding just before it.
+    if (hist.length < 3) { push(); return 'waiting'; }
+    let before = Infinity;
+    for (const h of hist) if (h.total < before) before = h.total;
+    // After a rejected sound, wait for it to die down before listening again.
+    if (this.blocked) {
+      if (total < this.blockPeak * 0.45 || time - this.blockAt > 0.7) this.blocked = false;
+      else { if (total > this.blockPeak) this.blockPeak = total; push(); return 'waiting'; }
+    }
+    const loud = total > this.noiseLevel * (this.noise ? 0.5 : 4);
+    const rising = total > before * 1.8 + this.noiseLevel * 0.05;
+    if (loud && (rising || this.armed > 0)) {
+      if (this.armed === 0) {
+        // What was sounding just before the strike (usually the previous key, still ringing).
+        let quiet = hist[0];
+        for (const h of hist) if (h.total < quiet.total) quiet = h;
+        this.baseline = quiet ? quiet.spectrum : null;
+      }
+      this.armed++;
+    } else this.armed = 0;
+    push();
+    if (this.armed < 2) return 'waiting';
+    this.started = time;
+    this.peak = total;
+    return 'waiting';
+  }
+
+  /**
+   * Does the recorded note match the key we are waiting for, rather than a neighbour or a voice?
+   * Low keys sit so close together that the grand-piano references can barely tell neighbours apart,
+   * so a near-tie counts as a match: the check is there to catch clear mistakes and noise.
+   */
+  check(t) {
+    let best = null, bestScore = -1, targetScore = 0;
+    for (let d = -2; d <= 2; d++) {
+      const m = this.target + d;
+      const w = this.reference[m];
+      if (!w) continue;
+      const s = cosine(t, w);
+      if (m === this.target) targetScore = s;
+      if (s > bestScore) { bestScore = s; best = m; }
+    }
+    const ok = targetScore >= this.minMatch && (best === this.target || targetScore >= bestScore * KeyRecorder.TIE);
+    return { ok, heard: bestScore >= this.minMatch ? best : null, score: targetScore };
   }
 
   noiseSpectrum(b) { return this.noise ? this.noise[b] : 0; }
 
   template() { return normalize(this.sum); }
 
-  /** Which key this recording sounds most like, so a mis-press can be caught. */
+  /** Which key this recording sounds most like. */
   bestMatch(templates) {
     const t = this.template();
     let best = null, bestScore = -1;
     for (const [m, w] of Object.entries(templates)) {
-      let dot = 0, a = 0, b = 0;
-      for (let i = 0; i < t.length; i++) { dot += t[i] * w[i]; a += t[i] * t[i]; b += w[i] * w[i]; }
-      const s = dot / Math.sqrt(a * b + 1e-20);
+      const s = cosine(t, w);
       if (s > bestScore) { bestScore = s; best = Number(m); }
     }
     return { midi: best, score: bestScore };
   }
+}
+KeyRecorder.MIN_MATCH = 0.3;  // below this it does not sound like a key at all (talk, knocks)
+KeyRecorder.MIN_MATCH_OWN = 0.6; // …once the references come from this keyboard itself
+KeyRecorder.TIE = 0.93;       // within this share of the best neighbour counts as a match
+
+/**
+ * What the keys around `target` should sound like, for checking a calibration recording: keys already
+ * recorded from this keyboard (moved up or down a little) where there are any nearby, otherwise the
+ * grand-piano references. Returns {reference, own, minMatch} for KeyRecorder.
+ */
+export function calibrationReference(target, recorded, fallback) {
+  const have = Object.keys(recorded || {}).map(Number);
+  const reference = {};
+  let own = false;
+  for (let d = -2; d <= 2; d++) {
+    const m = target + d;
+    let near = null;
+    for (const k of have) if (Math.abs(k - m) <= 4 && (near == null || Math.abs(k - m) < Math.abs(near - m))) near = k;
+    if (near != null) { reference[m] = near === m ? recorded[near] : shiftTemplate(recorded[near], m - near); if (d === 0) own = true; }
+    else if (fallback[m]) reference[m] = fallback[m];
+  }
+  return { reference, own, minMatch: own ? KeyRecorder.MIN_MATCH_OWN : KeyRecorder.MIN_MATCH };
+}
+
+function cosine(a, b) {
+  let dot = 0, x = 0, y = 0;
+  for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; }
+  return dot / Math.sqrt(x * y + 1e-20);
 }
 
 /** Measures room noise: average spectrum and level over ~1.5 s of quiet. */

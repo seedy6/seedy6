@@ -70,7 +70,7 @@ function handle(msg) {
       break;
     }
     case 'keyStatus':
-      pendingKey?.onStatus?.(msg.status);
+      pendingKey?.onStatus?.(msg.status, msg.heard ?? null);
       break;
     case 'key': {
       const p = pendingKey; pendingKey = null;
@@ -206,18 +206,25 @@ export function measureNoise(seconds = 1.5, onProgress) {
 }
 
 /**
- * Waits for one key to be played and records it. Resolves {template, match: {midi, score}} — match is
- * the key it sounds most like — or null on cancel. onStatus('waiting' | 'recording' | 'done').
+ * Waits for one key to be played and records it. Resolves {template, match} or null on cancel.
+ * onStatus('waiting' | 'recording' | 'rejected' | 'done', heardMidi) — 'rejected' means a sound came
+ * that was not the key asked for (heardMidi: the key it sounded like, or null for noise); it keeps
+ * listening. Pass {target} to have it checked, {force: true} to take the next strike as it is.
  */
-export function recordKey(noise, onStatus) {
+export function recordKey(noise, onStatus, { target = null, force = false } = {}) {
   const p = new Promise((resolve) => {
     if (!backend) { resolve(null); return; }
     pendingKey = { resolve, onStatus };
-    backend.post({ cmd: 'recordKey', noise });
+    backend.post({ cmd: 'recordKey', noise, target, force });
   });
   p.cancel = () => { const k = pendingKey; pendingKey = null; cancelCalibrationHook(); k?.resolve(null); };
   return p;
 }
+
+/** Starts a calibration run, optionally resuming with keys already recorded ({midi: packed}). */
+export function beginCalibration(templates = {}) { if (backend) backend.post({ cmd: 'calBegin', templates }); }
+/** Forgets one key recorded in this run (to record it again). */
+export function forgetCalibrationKey(midi) { if (backend) backend.post({ cmd: 'calForget', midi }); }
 
 export function cancelCalibrationHook() { if (backend) backend.post({ cmd: 'cancel' }); }
 

@@ -19,7 +19,7 @@ APK at the same link, signed with the same key, so new versions install over the
 
 | | |
 | --- | --- |
-| **Hearing your keyboard** | The microphone's sound is matched against a "fingerprint" of every key. It handles single notes, chords and both hands, with about 50–60 ms delay, and keeps working with a fan running, quiet playing or an echoey room. A first-run **sound check** confirms it can hear you, and **Calibrate** records your own keyboard in your room (about a minute). A MIDI cable is detected automatically and is exact. |
+| **Hearing your keyboard** | The microphone's sound is matched against a "fingerprint" of every key. It handles single notes, chords and both hands, with about 50–60 ms delay, and keeps working with a fan running, quiet playing or an echoey room. A first-run **sound check** confirms it can hear you, and **Calibrate** records your own keyboard in your room: you play the keys left to right, one after another (about a minute for 61 keys), sounds that are not the glowing key are ignored, and you can pause and carry on later. A MIDI cable is detected automatically and is exact. |
 | **Course** | 7 units, 25 lessons: finding middle C, finger numbers, C position, rhythm, note reading (treble and bass), the left hand, hands together, chords, scales with thumb-under, sharps, minor keys, then Beethoven, Mozart, Bach and Pachelbel. Lessons unlock one by one. |
 | **Songs** | 28 public-domain songs at levels 1–5, from *Hot Cross Buns* to Bach's *Prelude in C*, most with both hands. You can choose the hands, the speed and the mode for each song. |
 | **Modes** | **Learn** waits for you at every note. **Play** keeps time and scores each note Perfect, Great or Good, with combos. **Listen** plays the song to you. Set the speed from 40% to 125%, use a metronome, and have the app play the other hand. |
@@ -66,6 +66,9 @@ every lesson and exercise builds, and the wait/play scoring rules.
 
 - `KEYGLOW_PCM=<dir> node tools/eval-detector.mjs [--calibrated]` plays clean recordings of a piano the detector was
   not built from.
+- `KEYGLOW_PCM=<dir> node tools/eval-calibration.mjs` plays a whole 61-key calibration the way a person does it,
+  in six rooms (quiet, echoey, fan, TV talking, electric piano, playing softly), with an occasional slip onto the
+  neighbouring key. It records 365 of the 366 keys from the right strike and turns every slip away.
 - `KEYGLOW_PCM=<dir> node tools/eval-realworld.mjs` plays the same music the way a tablet hears it: a small
   microphone with no bass, an echoey room, a metronome, a fan, quiet playing, an electric-piano sound, someone
   talking, and the app's own speaker playing the other hand. Across those nine conditions the detector hears

@@ -3,7 +3,7 @@
 // is not possible, on the main thread (see mic.js). Either way the same code does the listening.
 
 import { SpectrumAnalyzer, packTemplate, unpackTemplate, KEY_LO, KEY_HI } from './dsp.js';
-import { NoteTracker, buildTemplates, KeyRecorder, NoiseRecorder } from './tracker.js';
+import { NoteTracker, buildTemplates, KeyRecorder, NoiseRecorder, calibrationReference } from './tracker.js';
 import bundled from './piano-templates.js';
 
 export class DetectorCore {
@@ -63,7 +63,9 @@ export class DetectorCore {
       case 'sensitivity': tr.sensitivity = msg.value; break;
       case 'cancel': this.task = null; break;
       case 'measureNoise': this.measureNoise(msg.seconds || 1.5); break;
-      case 'recordKey': this.recordKey(msg.noise); break;
+      case 'recordKey': this.recordKey(msg.noise, msg.target, msg.force); break;
+      case 'calBegin': this.calRecorded = {}; for (const [m, t] of Object.entries(msg.templates || {})) this.calRecorded[m] = unpackTemplate(t); break;
+      case 'calForget': if (this.calRecorded) delete this.calRecorded[msg.midi]; break;
       default: break;
     }
   }
@@ -81,17 +83,27 @@ export class DetectorCore {
     };
   }
 
-  /** Waits for one key and records what it sounds like. */
-  recordKey(noise) {
-    const rec = new KeyRecorder(this.analyzer, noise.level);
+  /**
+   * Waits for one key and records what it sounds like. With a target, it checks the sound against
+   * the keys already recorded in this calibration (or a grand piano for the first ones) and keeps
+   * listening if it was a neighbouring key, a voice or a knock.
+   */
+  recordKey(noise, target = null, force = false) {
+    if (!this.calRecorded) this.calRecorded = {};
+    if (!this.grandPiano) this.grandPiano = buildTemplates(this.analyzer, { bundled });
+    const check = target != null ? calibrationReference(target, this.calRecorded, this.grandPiano) : {};
+    const rec = new KeyRecorder(this.analyzer, noise.level, { target, force, ...check });
     rec.noise = noise.spectrum;
     let last = '';
     this.task = (buf, time, offset) => {
       const st = rec.feed(buf, time, offset);
+      if (st === 'rejected') { this.emit({ type: 'keyStatus', status: 'rejected', heard: rec.rejected?.heard ?? null }); last = 'waiting'; return; }
       if (st !== last) { last = st; this.emit({ type: 'keyStatus', status: st }); }
       if (st === 'done') {
         this.task = null;
-        this.emit({ type: 'key', template: rec.template(), match: rec.bestMatch(this.templates) });
+        const template = rec.template();
+        if (target != null) this.calRecorded[target] = template;
+        this.emit({ type: 'key', template, match: rec.bestMatch(this.templates) });
       }
     };
   }
