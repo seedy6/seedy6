@@ -7,6 +7,7 @@ import { midiDevices, onMidiDevices } from '../input.js';
 import { calibration, reloadDetector, stopMic } from '../audio/mic.js';
 import { IconButton, Switch, Segmented, toast } from '../ui/components.js';
 import { noteName } from '../music/theory.js';
+import { canUpdate, useUpdate, checkNow, buildInfo, restartIntoUpdate, installUpdate, openInstallSettings } from '../update.js';
 
 export function Settings() {
   const { profile: p, settings: s } = useApp();
@@ -82,12 +83,29 @@ export function Settings() {
       <h2>About</h2>
       <div class="card settings-group">
         <div class="set-row"><div class="grow"><div class="st">Keyglow ${version}</div><div class="sd">Piano: Salamander Grand Piano by Alexander Holm (CC-BY 3.0). Transcription: Spotify Basic Pitch (Apache 2.0). Fonts: Outfit and Fredoka (SIL OFL). Songs: public-domain melodies, arranged for learning.</div></div></div>
-        ${window.KeyglowAndroid ? html`<div class="set-row"><div class="grow"><div class="st">Get the latest version</div><div class="sd">Opens the download page in the browser.</div></div>
-          <button class="btn small" onClick=${() => window.KeyglowAndroid.openUrl('https://github.com/seedy6/seedy6/releases/download/keyglow-latest/keyglow.apk')}>Update</button></div>` : null}
+        ${canUpdate() ? html`<${UpdatesRow} />` : null}
         <div class="set-row"><div class="grow"><div class="st">Reset everything</div><div class="sd">All players, calibration and imported songs on this tablet.</div></div>
           <button class="btn small ghost" style="color:var(--bad)" onClick=${() => { if (confirm('Erase all Keyglow data on this tablet?')) { localStorage.clear(); indexedDB.deleteDatabase('keyglow'); toast('Reset'); setTimeout(() => location.reload(), 500); } }}>Reset</button>
         </div>
       </div>
     </div>
+  </div>`;
+}
+
+/** Updates: Keyglow checks by itself; this shows what it found and lets you check now. */
+function UpdatesRow() {
+  const u = useUpdate();
+  const info = buildInfo();
+  const code = info ? `${info.native.slice(0, 6)}·${info.web.slice(0, 6)}` : '';
+  const text = u.checking ? 'Checking…'
+    : u.state === 'web' ? 'An update has been downloaded — restart to use it.'
+    : u.state === 'apk' ? (u.failed ? `Install failed: ${u.failed}` : 'A new version has been downloaded and is ready to install.')
+    : u.state === 'error' ? `Couldn’t check just now${u.message ? ` (${u.message})` : ''}. It tries again by itself.`
+    : u.state === 'none' ? 'You have the latest version.'
+    : 'Keyglow checks for updates by itself when it starts.';
+  return html`<div class="set-row"><div class="grow"><div class="st">Updates</div><div class="sd">${text}${code ? html`<br /><span class="faint">Build ${code}</span>` : null}</div></div>
+    ${u.state === 'web' ? html`<button class="btn small" onClick=${restartIntoUpdate}>Restart</button>`
+      : u.state === 'apk' ? html`<button class="btn small" onClick=${() => { if (installUpdate() === 'permission') openInstallSettings(); }}>Install</button>`
+      : html`<button class="btn small ghost" disabled=${u.checking} onClick=${checkNow}>Check now</button>`}
   </div>`;
 }

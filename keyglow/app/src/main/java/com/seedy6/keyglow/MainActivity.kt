@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private var midi: MidiBridge? = null
     private var pageReady = false
     private var pendingShared: Uri? = null
+    private lateinit var updater: Updater
 
     @SuppressLint("SetJavaScriptEnabled")
     @Suppress("DEPRECATION") // databaseEnabled
@@ -83,6 +84,7 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     pageReady = true
+                    checkForUpdates(false)
                     pendingShared?.let { pendingShared = null; deliverShared(it) }
                 }
             }
@@ -131,7 +133,9 @@ class MainActivity : Activity() {
         }
 
         pendingShared = sharedUri(intent)
-        web.loadUrl("https://$HOST/assets/web/index.html")
+        instance = this
+        updater = Updater(this).also { it.prepare() }
+        web.loadUrl(PAGE)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -237,6 +241,9 @@ class MainActivity : Activity() {
         val path = url.path ?: return null
         return try {
             val stream: InputStream = when {
+                // The app's own files: from a downloaded update when there is one, else from the APK.
+                path.startsWith("/assets/web/") -> updater.webFile(path.removePrefix("/assets/web/"))?.let { FileInputStream(it) }
+                    ?: assets.open(path.removePrefix("/assets/"))
                 path.startsWith("/assets/") -> assets.open(path.removePrefix("/assets/"))
                 path.startsWith("/shared/") -> {
                     val f = File(File(cacheDir, "shared"), Uri.decode(path.removePrefix("/shared/")))
@@ -304,6 +311,7 @@ class MainActivity : Activity() {
         web.onResume()
         web.resumeTimers()
         if (pageReady) web.evaluateJavascript("window.__kgResume&&window.__kgResume()", null)
+        if (pageReady) checkForUpdates(false)
     }
 
     override fun onPause() {
@@ -313,6 +321,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
+        updater.shutdown()
         midi?.stop()
         web.destroy()
         super.onDestroy()
@@ -326,6 +336,16 @@ class MainActivity : Activity() {
                 super.onBackPressed()
             }
         }
+    }
+
+    /** Runs a bit of script in the page (from any thread). */
+    fun notifyPage(js: String) {
+        main.post { if (pageReady) web.evaluateJavascript(js, null) }
+    }
+
+    /** Checks for an update in the background and tells the page what it found. */
+    private fun checkForUpdates(force: Boolean) {
+        updater.checkForUpdates(force) { result -> notifyPage("window.__kgUpdate&&window.__kgUpdate($result)") }
     }
 
     /** Called from the page as window.KeyglowAndroid. */
@@ -346,6 +366,36 @@ class MainActivity : Activity() {
             main.post { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) {} }
         }
 
+        /** {native, web} build hashes of what is running. */
+        @JavascriptInterface
+        fun buildInfo(): String = updater.current().toString()
+
+        /** Check now; the answer arrives as window.__kgUpdate({state}). */
+        @JavascriptInterface
+        fun checkForUpdates() = this@MainActivity.checkForUpdates(true)
+
+        /** Switch to downloaded app files now: the page reloads. */
+        @JavascriptInterface
+        fun applyUpdate() {
+            main.post {
+                if (updater.applyWeb()) { pageReady = false; web.loadUrl(PAGE) }
+            }
+        }
+
+        /** Install a downloaded APK. Returns "ok", or "permission" when Android first needs the person's say-so. */
+        @JavascriptInterface
+        fun installUpdate(): String {
+            if (!updater.canInstall()) return "permission"
+            updater.installApk { msg -> notifyPage("window.__kgUpdateFailed&&window.__kgUpdateFailed(${JSONObject.quote(msg)})") }
+            return "ok"
+        }
+
+        /** Opens the Settings switch that lets Keyglow install its own updates. */
+        @JavascriptInterface
+        fun openInstallSettings() {
+            main.post { try { updater.openInstallSettings() } catch (e: Exception) {} }
+        }
+
         @JavascriptInterface
         fun exitApp() {
             main.post { finish() }
@@ -353,7 +403,11 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        /** The running activity, for the install-result receiver to report failures to. */
+        var instance: MainActivity? = null
         const val HOST = "appassets.androidplatform.net"
+        // The page's address never changes, even when its files come from an update, so its saved data stays put.
+        const val PAGE = "https://$HOST/assets/web/index.html"
         private const val REQ_MIC = 7
         private const val REQ_FILE = 8
     }

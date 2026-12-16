@@ -6,6 +6,7 @@ import { initMidi, initComputerKeyboard, onMidiDevices, emit } from './input.js'
 import { resumeAudio, loadPiano, allNotesOff } from './audio/engine.js';
 import { ToastHost, toast } from './ui/components.js';
 import { micBackend } from './audio/mic.js';
+import { UpdateBanner } from './update.js';
 import { Welcome } from './screens/welcome.js';
 import { Home } from './screens/home.js';
 import { Path } from './screens/path.js';
@@ -31,7 +32,7 @@ function App() {
   const top = st.stack[st.stack.length - 1];
   if (!top) return null;
   const Screen = SCREENS[top.screen] || Home;
-  return html`<${Screen} key=${top.key} ...${top.params} /><${ToastHost} />`;
+  return html`<${Screen} key=${top.key} ...${top.params} /><${UpdateBanner} screen=${top.screen} /><${ToastHost} />`;
 }
 
 function boot() {

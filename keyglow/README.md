@@ -12,8 +12,22 @@ On the Android tablet, open this link in the browser and install the APK:
 **https://github.com/seedy6/seedy6/releases/download/keyglow-latest/keyglow.apk**
 
 Android will ask you to allow installs from the browser the first time. Every push to `keyglow/` rebuilds the
-APK at the same link, signed with the same key, so new versions install over the old one. In the app,
-**Settings → Get the latest version** opens that link.
+APK at the same link, signed with the same key, so new versions install over the old one.
+
+### Updates
+
+Keyglow keeps itself up to date (see `Updater.kt`). Each time it starts (at most once an hour) it asks GitHub
+whether there is a newer build and downloads it in the background:
+
+- **Most updates** change only the app's web files (screens, songs, lessons, the note detector). These are used
+  from the next start with no install at all, or straight away if you tap **Restart** on the banner. Profiles,
+  progress and calibration are untouched.
+- **Updates to the Android side** download a new APK, and a banner offers **Install**. The first time, Android asks
+  you to allow Keyglow to install apps (one switch in Settings) and to confirm. On Android 12 and later, later
+  updates of this kind can go through without asking.
+
+**Settings → Updates** shows what was found, the running build, and a **Check now** button. The banner never
+appears during a song, lesson or calibration.
 
 ## What's inside
 

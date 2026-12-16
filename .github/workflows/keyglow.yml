@@ -34,11 +34,27 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Content hashes let the installed app tell an update of its web files (downloaded and used
+      # silently) from one that changes the Android side (needs a new APK). See Updater.kt.
+      - name: Stamp build versions
+        run: |
+          native=$(git ls-files -s -- . ':!app/src/main/assets/web' ':!README.md' ':!art' ':!tools' ':!tests' ':!package.json' | sha256sum | cut -c1-16)
+          web=$(git ls-files -s -- app/src/main/assets/web | sha256sum | cut -c1-16)
+          printf '{"native":"%s","web":"%s"}\n' "$native" "$web" > app/src/main/assets/build.json
+          cat app/src/main/assets/build.json
+
       - name: Build APK
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk keyglow.apk
+
+      - name: Package the web files for over-the-air updates
+        run: |
+          cp app/src/main/assets/build.json version.json
+          cp app/src/main/assets/build.json app/src/main/assets/web/build.json
+          (cd app/src/main/assets/web && zip -qr ../../../../../keyglow-web.zip .)
+          rm app/src/main/assets/web/build.json
 
       - uses: actions/upload-artifact@v4
         with:
@@ -57,7 +73,10 @@ jobs:
           make_latest: false
           body: |
             Latest build of Keyglow from `${{ github.ref_name }}` (${{ github.sha }}).
+            Installed copies update themselves from here.
             On the Android tablet, open this link in the browser and install the APK:
             https://github.com/seedy6/seedy6/releases/download/keyglow-latest/keyglow.apk
           files: |
             keyglow/keyglow.apk
+            keyglow/keyglow-web.zip
+            keyglow/version.json
