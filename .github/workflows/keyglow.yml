@@ -38,7 +38,7 @@ jobs:
       # silently) from one that changes the Android side (needs a new APK). See Updater.kt.
       - name: Stamp build versions
         run: |
-          native=$(git ls-files -s -- . ':!app/src/main/assets/web' ':!README.md' ':!art' ':!tools' ':!tests' ':!package.json' | sha256sum | cut -c1-16)
+          native=$(git ls-files -s -- . ':!app/src/main/assets/web' ':!*.md' ':!art' ':!tools' ':!tests' ':!package.json' | sha256sum | cut -c1-16)
           web=$(git ls-files -s -- app/src/main/assets/web | sha256sum | cut -c1-16)
           printf '{"native":"%s","web":"%s"}\n' "$native" "$web" > app/src/main/assets/build.json
           cat app/src/main/assets/build.json
