@@ -69,6 +69,38 @@ environment); test MP3 import in a browser instead (Playwright + Chromium; see b
 `tests/channel.mjs` and `tests/helpers.mjs` render piano phrases through a simulated tablet microphone and room,
 which is how those WAVs were made.
 
+## The MacBook and the Mac mini
+
+The MacBook Air is the base for the work (set up 16 December 2026):
+
+- The Keyglow checkout is `~/seedy6-keyglow` (a git worktree of `~/seedy6`, on the Keyglow branch).
+  `~/seedy6` stays on the Fire Stick branch. Do not change it.
+- `~/Keyglow/mp3s` holds Saeed's MP3 files. `~/Keyglow/songs` holds the songs made from them.
+  These folders are outside the repository. Copyrighted music stays there.
+
+The Mac mini serves the web app, the same way as Saeed's other apps there:
+
+- Folder: `~/apps/keyglow` on the mini (`server.mjs`, `install.sh`, the plist, and `web/`).
+- Server: `tools/mac-mini/server.mjs`. It has no dependencies. It listens on `127.0.0.1:4370`.
+- Service: LaunchAgent `com.saeed.keyglow`. Logs are in `~/Library/Logs/keyglow/` on the mini.
+- Deploy from the MacBook: `tools/mac-mini/sync.sh`. It runs the tests, copies the web app and the
+  server to the mini (`saeed@100.84.1.18`, Tailscale), then runs `install.sh` there.
+- The mini gets the checkout as it is. A push to GitHub does not update the mini. Run `sync.sh`.
+- All files for the mini are in `tools/`. That folder is not in the "native" hash, so a change
+  there does not make a new APK update.
+- Address: https://keyglow.islampoems.com (added 16 December 2026). It is public and has no login.
+  Each browser keeps its own profiles, progress and calibration. The tablet app does not use this
+  address: it has its own copy of the web app and updates from the GitHub release.
+- The address is one ingress rule in the mini's live tunnel config,
+  `~/Cortana/Stage 0/pocketbase/cloudflared/config.yml` (port 4370, above the 404 rule). The backup
+  from before the change is `config.yml.bak.20261216-120510` in the same folder.
+- The server sends `no-store` for code files, because Cloudflare keeps `.js` and `.css` for 4 hours
+  if it can. Cloudflare keeps the piano samples for 4 hours. A plain `http` visit goes to `https`,
+  because the microphone needs it.
+- Never put private files in `~/apps/keyglow/web` on the mini. The server shows all files there.
+- The mini has 8 GB of memory. Heavy jobs there stop the other apps. Keep MP3 transcription on
+  the MacBook, or run it at low priority (`taskpolicy -b`).
+
 ## Decisions to keep
 
 - The repository is **public**. Only public-domain songs (classical, traditional, Keyglow originals) go into the
