@@ -3,12 +3,16 @@
 // com.saeed.keyglow) and serves the web app. No dependencies, no login,
 // nothing stored: profiles, progress and calibration stay in each browser.
 //
+// It also gives Saeed's own songs (the MIDI files in ./songs) to the app, but
+// only to devices on the home network. See "Songs" below.
+//
 //   node server.mjs            on the mini: serves ./web
 //   node tools/mac-mini/server.mjs   in the repo: serves app/src/main/assets/web
 //
-// PORT, HOST and KEYGLOW_WEB change the port, the address and the folder.
+// PORT, HOST, KEYGLOW_WEB and KEYGLOW_SONGS change the port, the address and the folders.
 
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +23,7 @@ const IN_REPO = path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets', 'web
 const ROOT = path.resolve(process.env.KEYGLOW_WEB || (fs.existsSync(DEPLOYED) ? DEPLOYED : IN_REPO));
 const PORT = Number(process.env.PORT || 4370);
 const HOST = process.env.HOST || '127.0.0.1';
+const SONGS = path.resolve(process.env.KEYGLOW_SONGS || path.join(HERE, 'songs'));
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -49,6 +54,51 @@ function resolve(urlPath) {
   return file;
 }
 
+// ---- Songs -------------------------------------------------------------------------------------------
+//
+// The songs are under copyright, so the internet must not get them. A request that comes through the
+// Cloudflare tunnel carries the visitor's address in cf-connecting-ip. The songs go out only when that
+// address is the home's own public address, which the mini asks Cloudflare for. A request with no such
+// header did not come through the tunnel: it is from this machine (the server listens on loopback).
+// KEYGLOW_HOME_IP fixes the home address for tests.
+
+const APP_ORIGIN = 'https://appassets.androidplatform.net'; // the tablet app's pages
+let home = { ip: null, at: 0 };
+
+async function homeIp() {
+  if (process.env.KEYGLOW_HOME_IP) return process.env.KEYGLOW_HOME_IP;
+  if (home.ip && Date.now() - home.at < 10 * 60_000) return home.ip;
+  try {
+    const r = await fetch('https://www.cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(5000) });
+    const ip = /^ip=(.+)$/m.exec(await r.text())?.[1];
+    if (ip) home = { ip, at: Date.now() };
+  } catch { return null; } // no answer: nobody from outside gets a song
+  return home.ip;
+}
+
+const songFiles = () => {
+  try { return fs.readdirSync(SONGS).filter((f) => !f.startsWith('.') && /\.midi?$/i.test(f)).sort(); } catch { return []; }
+};
+
+async function songs(req, res, pathname) {
+  const visitor = req.headers['cf-connecting-ip'];
+  // Never cache: a cached copy would reach people outside the home.
+  const headers = { 'cache-control': 'private, no-store', 'access-control-allow-origin': APP_ORIGIN, vary: 'origin' };
+  if (visitor && visitor !== (await homeIp())) return send(res, 403, 'The songs are for the home network only.', headers);
+  if (pathname === '/songs/') {
+    const list = songFiles().map((file, i) => {
+      const data = fs.readFileSync(path.join(SONGS, file));
+      return { name: file.replace(/\.midi?$/i, ''), id: i, hash: createHash('sha256').update(data).digest('hex').slice(0, 16) };
+    });
+    return send(res, 200, JSON.stringify(list), { ...headers, 'content-type': 'application/json' });
+  }
+  // A song is asked for by its number in the list: no file name from the request reaches the disk.
+  const n = /^\/songs\/(\d{1,4})$/.exec(pathname);
+  const file = n && songFiles()[Number(n[1])];
+  if (!file) return send(res, 404, 'Not found', headers);
+  send(res, 200, fs.readFileSync(path.join(SONGS, file)), { ...headers, 'content-type': 'application/octet-stream' });
+}
+
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', { allow: 'GET, HEAD' });
   const { pathname, search } = new URL(req.url, 'http://keyglow');
@@ -57,6 +107,7 @@ const server = http.createServer((req, res) => {
   if (req.headers['x-forwarded-proto'] === 'http' && /^[a-z0-9.-]+$/i.test(req.headers.host || '')) {
     return send(res, 301, '', { location: `https://${req.headers.host}${pathname}${search}` });
   }
+  if (pathname.startsWith('/songs/')) return songs(req, res, pathname).catch(() => send(res, 500, 'Could not read the songs'));
 
   let file = resolve(pathname);
   if (!file) return send(res, 404, 'Not found');

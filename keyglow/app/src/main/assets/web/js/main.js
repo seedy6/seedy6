@@ -21,6 +21,7 @@ import { Settings } from './screens/settings.js';
 import { Profile } from './screens/profile.js';
 import { Quiz } from './screens/quiz.js';
 import { Setup } from './screens/setup.js';
+import { fetchHomeSongs } from './music/homesongs.js';
 
 const SCREENS = {
   welcome: Welcome, home: Home, path: Path, songs: Songs, practice: Practice, player: Player, lesson: Lesson,
@@ -58,6 +59,12 @@ function boot() {
   window.__kgResume = () => { resumeAudio(); if (LISTENING.has(nav.current?.screen)) ensureListening(); };
   window.__kgSharedFile = (f) => { nav.go('import', { shared: f }); };
   window.__kgTest = { emit, nav, micBackend }; // used by the automated browser tests
+  // New songs from the Mac mini at home, if the device is on the home Wi-Fi.
+  fetchHomeSongs().then((n) => {
+    if (!n) return;
+    toast(`🎵 ${n === 1 ? 'A new song is' : `${n} new songs are`} in My songs`, 5000);
+    window.dispatchEvent(new Event('kg-songs'));
+  });
 }
 
 boot();

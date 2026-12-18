@@ -117,8 +117,14 @@ below a 61-key keyboard, and sometimes an extra beat of pause that moves every l
 - Check each song in a browser: open the app, then call
   `window.__kgSharedFile({ url, name })` with a URL that serves the file (a local server with an
   `Access-Control-Allow-Origin: *` header). The Import screen must show two hands and the correct tempo.
-- These songs are under copyright. They stay in `~/Keyglow`. Do not put them in this repository or
-  on the Mac mini's web folder. Saeed imports them on the tablet (Import, then choose the MIDI file).
+- These songs are under copyright. Do not put them in this repository or in the Mac mini's web folder.
+- The app gets them by itself. `tools/mac-mini/sync.sh` copies `~/Keyglow/songs/*.mid` to
+  `~/apps/keyglow/songs` on the mini. At each start the app asks `https://keyglow.islampoems.com/songs/`
+  and adds new or changed songs to "My songs" (`js/music/homesongs.js`). A deleted song stays deleted.
+- The server gives the songs only to the home network: the visitor's address must be the home's own
+  public address. Keep `cache-control: private, no-store` on these replies, because Cloudflare caches
+  `.mid` files by default.
+- To add a song: put its clean MIDI file in `~/Keyglow/songs`, then run `sync.sh`.
 - First songs (16 December 2026): Blue Bird (short), 150 bpm; Blue Bird (full), 100 bpm, a slow
   version; Sadness and Sorrow, 50 bpm. Not yet played by Saeed.
 

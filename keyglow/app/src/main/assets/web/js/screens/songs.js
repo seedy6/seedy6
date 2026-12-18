@@ -16,7 +16,11 @@ export function Songs({ open, tab: initialTab }) {
   const [mine, setMine] = useState([]);
   const [selected, setSelected] = useState(open ? songById(open) : null);
   const reload = () => library.all().then(setMine);
-  useEffect(() => { reload(); }, []);
+  useEffect(() => {
+    reload();
+    window.addEventListener('kg-songs', reload); // songs that arrive from home while this screen is open
+    return () => window.removeEventListener('kg-songs', reload);
+  }, []);
 
   const list = SONGS.filter((s) => (!level || s.level === level) && (!kids || s.kids));
   return html`<div class="screen scroll">
