@@ -66,7 +66,7 @@ export function Import({ shared }) {
     let raw, opts = { level, quantizeDiv: grid };
     if (s.kind === 'midi') {
       raw = s.midi.notes;
-      opts = { ...opts, tempo: s.midi.bpm ? Math.round(s.midi.bpm) : null, handsFromTracks: s.midi.handsFromTracks };
+      opts = { ...opts, tempo: s.midi.bpm ? Math.round(s.midi.bpm) : null, beatsPerBar: s.midi.beatsPerBar, handsFromTracks: s.midi.handsFromTracks };
     } else {
       raw = await T.modelToNotes(s.out, detail);
     }

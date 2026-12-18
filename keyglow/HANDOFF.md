@@ -101,6 +101,27 @@ The Mac mini serves the web app, the same way as Saeed's other apps there:
 - The mini has 8 GB of memory. Heavy jobs there stop the other apps. Keep MP3 transcription on
   the MacBook, or run it at low priority (`taskpolicy -b`).
 
+## Songs from Saeed's files
+
+Saeed downloads sets from the internet: an MP3, a MIDI file and a PDF for each song. The MIDI file
+is the useful part. Most of these MIDI files are machine transcriptions: one track, no hands, notes
+below a 61-key keyboard, and sometimes an extra beat of pause that moves every later bar line.
+
+- The source sets are in `~/Keyglow/mp3s/<song>/`. The finished songs are in `~/Keyglow/songs/`.
+- `tools/clean-midi.mjs` makes a clean file: notes on the beat grid, inside the keyboard range
+  (default C2 to C7), one track for each hand, chords that one hand can play. The top of the file
+  lists the options. It prints where the bass notes fall in the bar: use that to find a pickup
+  (`--lead`) or an extra beat (`--cut`).
+- `~/Keyglow/songs/make-songs.sh` holds the options for each song. Run it to make all songs again.
+  Set `RANGE` there if Saeed's keyboard has more than 61 keys (not confirmed yet).
+- Check each song in a browser: open the app, then call
+  `window.__kgSharedFile({ url, name })` with a URL that serves the file (a local server with an
+  `Access-Control-Allow-Origin: *` header). The Import screen must show two hands and the correct tempo.
+- These songs are under copyright. They stay in `~/Keyglow`. Do not put them in this repository or
+  on the Mac mini's web folder. Saeed imports them on the tablet (Import, then choose the MIDI file).
+- First songs (16 December 2026): Blue Bird (short), 150 bpm; Blue Bird (full), 100 bpm, a slow
+  version; Sadness and Sorrow, 50 bpm. Not yet played by Saeed.
+
 ## Decisions to keep
 
 - The repository is **public**. Only public-domain songs (classical, traditional, Keyglow originals) go into the

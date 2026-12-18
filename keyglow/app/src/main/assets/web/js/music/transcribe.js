@@ -115,7 +115,7 @@ export function isMidiFile(buf, name = '') {
 
 // ---- Tidying -------------------------------------------------------------------------------------------
 
-export function cleanNotes(notes, { lo = 21, hi = 108, minDur = 0.06, minVel = 0.12 } = {}) {
+export function cleanNotes(notes, { lo = 21, hi = 108, minDur = 0.06, minVel = 0.12, barLen = 0 } = {}) {
   let out = notes
     .filter((n) => n.midi >= lo && n.midi <= hi && n.d >= minDur * 0.6 && (n.vel ?? 1) >= minVel)
     .map((n) => ({ ...n, d: Math.min(Math.max(n.d, minDur), 6) }))
@@ -133,8 +133,10 @@ export function cleanNotes(notes, { lo = 21, hi = 108, minDur = 0.06, minVel = 0
     merged.push(n);
     last.set(n.midi, n);
   }
-  // Start the song near zero.
-  const t0 = merged.length ? Math.max(0, merged[0].t - 0.2) : 0;
+  // Start the song near zero. When the beat is known (a MIDI file), remove whole bars only:
+  // the notes then stay on the beat, and a pickup keeps its place in the bar.
+  const first = merged.length ? merged[0].t : 0;
+  const t0 = barLen > 0 ? Math.floor((first + 0.02) / barLen) * barLen : Math.max(0, first - 0.2);
   return merged.map((n) => ({ ...n, t: n.t - t0 }));
 }
 
@@ -269,8 +271,8 @@ export function buildSong({ title, notes, bpm, beatsPerBar = 4, source, audioId 
 }
 
 /** Everything after the model (or MIDI parse): the options the import screen lets you change. */
-export function arrange(rawNotes, { quantizeDiv = 0, level = 'full', tempo = null, handsFromTracks = null } = {}) {
-  let notes = cleanNotes(rawNotes);
+export function arrange(rawNotes, { quantizeDiv = 0, level = 'full', tempo = null, beatsPerBar = 4, handsFromTracks = null } = {}) {
+  let notes = cleanNotes(rawNotes, tempo ? { barLen: (60 / tempo) * beatsPerBar } : {});
   const tempoInfo = tempo ? { bpm: tempo, offset: 0, confidence: 1 } : estimateTempo(notes);
   if (quantizeDiv) notes = quantize(notes, tempoInfo.bpm, tempoInfo.offset, quantizeDiv);
   notes = handsFromTracks ? notes.map((n) => ({ ...n, hand: handsFromTracks[n.track] || 'R' })) : splitHands(notes);
