@@ -58,9 +58,10 @@ function resolve(urlPath) {
 //
 // The songs are under copyright, so the internet must not get them. A request that comes through the
 // Cloudflare tunnel carries the visitor's address in cf-connecting-ip. The songs go out only when that
-// address is the home's own public address, which the mini asks Cloudflare for. A request with no such
-// header did not come through the tunnel: it is from this machine (the server listens on loopback).
-// KEYGLOW_HOME_IP fixes the home address for tests.
+// address is the home's own public address, which the mini asks Cloudflare for. A request without that
+// header gets songs only when it was made on this machine: no Cloudflare header, and a loopback host
+// name. So if the header ever goes missing on the way, nobody gets a song. Each request goes into the
+// log with the visitor's address. KEYGLOW_HOME_IP fixes the home address for tests.
 
 const APP_ORIGIN = 'https://appassets.androidplatform.net'; // the tablet app's pages
 let home = { ip: null, at: 0 };
@@ -84,7 +85,10 @@ async function songs(req, res, pathname) {
   const visitor = req.headers['cf-connecting-ip'];
   // Never cache: a cached copy would reach people outside the home.
   const headers = { 'cache-control': 'private, no-store', 'access-control-allow-origin': APP_ORIGIN, vary: 'origin' };
-  if (visitor && visitor !== (await homeIp())) return send(res, 403, 'The songs are for the home network only.', headers);
+  const onThisMachine = !visitor && !req.headers['cf-ray'] && /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(req.headers.host || '');
+  const allowed = onThisMachine || (!!visitor && visitor === (await homeIp()));
+  console.log(`${new Date().toISOString()} ${pathname} for ${visitor || (onThisMachine ? 'this machine' : 'no address')}: ${allowed ? 'allowed' : 'refused'}`);
+  if (!allowed) return send(res, 403, 'The songs are for the home network only.', headers);
   if (pathname === '/songs/') {
     const list = songFiles().map((file, i) => {
       const data = fs.readFileSync(path.join(SONGS, file));

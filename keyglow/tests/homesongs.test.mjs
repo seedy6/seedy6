@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -45,6 +46,16 @@ test('the internet gets no song and no list', async (t) => {
     assert.equal(res.status, 403, p);
     assert.doesNotMatch(await res.text(), /Tune|MThd/);
   }
+});
+
+test('a request from outside without a visitor address gets nothing', async (t) => {
+  const s = await start(t);
+  const status = (headers) => new Promise((resolve, reject) => {
+    http.get(s.base + '/songs/', { headers }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+  });
+  assert.equal(await status({ host: 'keyglow.islampoems.com' }), 403);
+  assert.equal(await status({ 'cf-ray': 'abc' }), 403);
+  assert.equal(await status({}), 200); // a check made on the mini itself
 });
 
 test('only a song number reaches a file', async (t) => {
