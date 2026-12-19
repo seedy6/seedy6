@@ -1,5 +1,5 @@
-// Saeed's own songs come from the Mac mini at home. The app looks for new MIDI files when it starts
-// and adds them to "My songs". The mini gives them only to devices on the home network, so away from
+// Saeed's own songs come from the Mac mini at home. The app looks for new MIDI files when it starts,
+// when the player returns to it and on "Check now", and adds them to "My songs". The mini gives them only to devices on the home network, so away from
 // home this finds nothing and says nothing. A song that the player deletes stays deleted.
 import { store, library } from '../store.js';
 import * as T from './transcribe.js';
@@ -17,6 +17,15 @@ async function toSong(buf, name) {
   const r = T.arrange(m.notes, { tempo, beatsPerBar: m.beatsPerBar, handsFromTracks: m.handsFromTracks });
   if (!r.notes.length) throw new Error(`${name} has no notes`);
   return { ...T.buildSong({ title: name, notes: r.notes, bpm: tempo || r.tempo.bpm, beatsPerBar: m.beatsPerBar, source: 'midi' }), id: homeSongId(name), composer: 'From home' };
+}
+
+let looking = false;
+
+/** One look at a time: a start, a return to the app and "Check now" can come close together. */
+export async function checkHomeSongs(options) {
+  if (looking) return 0;
+  looking = true;
+  try { return await fetchHomeSongs(options); } finally { looking = false; }
 }
 
 /** → the number of songs added or renewed. */

@@ -21,7 +21,7 @@ import { Settings } from './screens/settings.js';
 import { Profile } from './screens/profile.js';
 import { Quiz } from './screens/quiz.js';
 import { Setup } from './screens/setup.js';
-import { fetchHomeSongs } from './music/homesongs.js';
+import { checkHomeSongs } from './music/homesongs.js';
 
 const SCREENS = {
   welcome: Welcome, home: Home, path: Path, songs: Songs, practice: Practice, player: Player, lesson: Lesson,
@@ -56,15 +56,18 @@ function boot() {
   // In the background, let go of the microphone; pick it up again on return if this screen listens.
   const LISTENING = new Set(['player', 'lesson', 'freeplay', 'quiz', 'calibrate', 'setup']);
   window.__kgPause = () => { allNotesOff(); window.dispatchEvent(new Event('kg-pause')); stopListening(); };
-  window.__kgResume = () => { resumeAudio(); if (LISTENING.has(nav.current?.screen)) ensureListening(); };
-  window.__kgSharedFile = (f) => { nav.go('import', { shared: f }); };
-  window.__kgTest = { emit, nav, micBackend }; // used by the automated browser tests
   // New songs from the Mac mini at home, if the device is on the home Wi-Fi.
-  fetchHomeSongs().then((n) => {
+  const lookForSongs = () => checkHomeSongs().then((n) => {
     if (!n) return;
     toast(`🎵 ${n === 1 ? 'A new song is' : `${n} new songs are`} in My songs`, 5000);
     window.dispatchEvent(new Event('kg-songs'));
   });
+  // Android keeps the app open for days, so a return to it looks again; not in the middle of playing.
+  window.__kgResume = () => { resumeAudio(); if (LISTENING.has(nav.current?.screen)) ensureListening(); else lookForSongs(); };
+  window.addEventListener('kg-look-for-songs', lookForSongs); // Settings → Check now
+  window.__kgSharedFile = (f) => { nav.go('import', { shared: f }); };
+  window.__kgTest = { emit, nav, micBackend }; // used by the automated browser tests
+  lookForSongs();
 }
 
 boot();

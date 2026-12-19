@@ -119,7 +119,8 @@ below a 61-key keyboard, and sometimes an extra beat of pause that moves every l
   `Access-Control-Allow-Origin: *` header). The Import screen must show two hands and the correct tempo.
 - These songs are under copyright. Do not put them in this repository or in the Mac mini's web folder.
 - The app gets them by itself. `tools/mac-mini/sync.sh` copies `~/Keyglow/songs/*.mid` to
-  `~/apps/keyglow/songs` on the mini. At each start the app asks `https://keyglow.islampoems.com/songs/`
+  `~/apps/keyglow/songs` on the mini. At each start, at each return to the app and on "Check now",
+  the app asks `https://keyglow.islampoems.com/songs/`
   and adds new or changed songs to "My songs" (`js/music/homesongs.js`). A deleted song stays deleted.
 - The server gives the songs only to the home network: the visitor's address must be the home's own
   public address. Keep `cache-control: private, no-store` on these replies, because Cloudflare caches

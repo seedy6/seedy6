@@ -106,6 +106,6 @@ function UpdatesRow() {
   return html`<div class="set-row"><div class="grow"><div class="st">Updates</div><div class="sd">${text}${code ? html`<br /><span class="faint">Build ${code}</span>` : null}</div></div>
     ${u.state === 'web' ? html`<button class="btn small" onClick=${restartIntoUpdate}>Restart</button>`
       : u.state === 'apk' ? html`<button class="btn small" onClick=${() => { if (installUpdate() === 'permission') openInstallSettings(); }}>Install</button>`
-      : html`<button class="btn small ghost" disabled=${u.checking} onClick=${checkNow}>Check now</button>`}
+      : html`<button class="btn small ghost" disabled=${u.checking} onClick=${() => { checkNow(); window.dispatchEvent(new Event('kg-look-for-songs')); }}>Check now</button>`}
   </div>`;
 }

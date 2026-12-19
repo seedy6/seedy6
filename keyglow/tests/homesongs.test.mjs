@@ -6,7 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { fetchHomeSongs, homeSongId, newSongs } from '../app/src/main/assets/web/js/music/homesongs.js';
+import { fetchHomeSongs, checkHomeSongs, homeSongId, newSongs } from '../app/src/main/assets/web/js/music/homesongs.js';
 
 const SERVER = fileURLToPath(new URL('../tools/mac-mini/server.mjs', import.meta.url));
 const HOME = '203.0.113.7', AWAY = '198.51.100.9'; // addresses kept for documentation
@@ -104,6 +104,14 @@ test('a song that fails comes again at the next start', async () => {
   assert.equal(await run(), 0);
   broken = false;
   assert.equal(await run(), 1);
+});
+
+test('two looks at the same time take each song once', async () => {
+  let puts = 0;
+  const options = { base: '/songs/', fetcher: fakeMini({ Twice: '1' }), convert, songs: { put: async () => { puts++; } } };
+  assert.deepEqual(await Promise.all([checkHomeSongs(options), checkHomeSongs(options)]), [1, 0]);
+  assert.equal(puts, 1);
+  assert.equal(await checkHomeSongs(options), 0); // the next look works again, and finds nothing new
 });
 
 test('newSongs compares by name and content', () => {
