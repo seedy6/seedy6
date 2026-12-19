@@ -61,7 +61,8 @@ function resolve(urlPath) {
 // address is the home's own public address, which the mini asks Cloudflare for. A request without that
 // header gets songs only when it was made on this machine: no Cloudflare header, and a loopback host
 // name. So if the header ever goes missing on the way, nobody gets a song. Each request goes into the
-// log with the visitor's address. KEYGLOW_HOME_IP fixes the home address for tests.
+// log with the visitor's address and what asked (the tablet app, or the browser's name for itself).
+// KEYGLOW_HOME_IP fixes the home address for tests.
 
 const APP_ORIGIN = 'https://appassets.androidplatform.net'; // the tablet app's pages
 let home = { ip: null, at: 0 };
@@ -87,7 +88,8 @@ async function songs(req, res, pathname) {
   const headers = { 'cache-control': 'private, no-store', 'access-control-allow-origin': APP_ORIGIN, vary: 'origin' };
   const onThisMachine = !visitor && !req.headers['cf-ray'] && /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(req.headers.host || '');
   const allowed = onThisMachine || (!!visitor && visitor === (await homeIp()));
-  console.log(`${new Date().toISOString()} ${pathname} for ${visitor || (onThisMachine ? 'this machine' : 'no address')}: ${allowed ? 'allowed' : 'refused'}`);
+  const asker = req.headers.origin === APP_ORIGIN ? 'the tablet app' : String(req.headers['user-agent'] || 'unknown').replace(/[^\x20-\x7e]/g, '?').slice(0, 120);
+  console.log(`${new Date().toISOString()} ${pathname} for ${visitor || (onThisMachine ? 'this machine' : 'no address')}: ${allowed ? 'allowed' : 'refused'} (${asker})`);
   if (!allowed) return send(res, 403, 'The songs are for the home network only.', headers);
   if (pathname === '/songs/') {
     const list = songFiles().map((file, i) => {
