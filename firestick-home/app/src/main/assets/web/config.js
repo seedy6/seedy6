@@ -51,7 +51,8 @@ window.HOME_CONFIG = {
   // A tile only appears once its url is set.
   webApps: [
     { label: "Tekken", subtitle: "Watch · Lab · Scrolls", url: "https://tekken.islampoems.com", style: "tekken" },
-    { label: "Munajat", subtitle: "Duas", url: "https://munajatlog.vercel.app" }
+    { label: "Munajat", subtitle: "Duas", url: "https://munajatlog.vercel.app" },
+    { label: "Beach Finds", subtitle: "Slideshow", url: "http://10.40.37.94:8080" } // only while the holiday Mac shares it
   ],
 
   // Kept out of the apps row when onlyPinnedApps is false (they still appear under All apps).
