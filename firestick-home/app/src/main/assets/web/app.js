@@ -520,6 +520,15 @@
     });
   }
   // A photo as a round tile at the far end of the apps row; selecting it shows it full-screen.
+  // With more than one full photo, OK or Right shows the next, Left the one before, and the last one closes.
+  let photos = [], photoAt = 0;
+  function showPhoto(n) {
+    if (n < 0) return;
+    if (n >= photos.length) { $("photoView").hidden = true; return; }
+    photoAt = n;
+    $("photoFull").src = photos[n];
+    $("photoView").hidden = false;
+  }
   function addPhotoTile(row) {
     const p = config.photoTile;
     if (!p) return;
@@ -528,8 +537,8 @@
     b.innerHTML = `<span class="ph-ring"><img src="${p.tile}" alt=""></span>`;
     b.onclick = () => {
       Sfx.select();
-      $("photoFull").src = p.full;
-      $("photoView").hidden = false;
+      photos = [].concat(p.full);
+      showPhoto(0);
     };
     row.appendChild(b);
   }
@@ -601,7 +610,7 @@
 
   document.querySelector(".drawer-title").onclick = () => closeDrawer();
   $("homeSetup").onclick = () => { $("homeSetup").hidden = true; focusFirst(); };
-  $("photoView").onclick = () => { $("photoView").hidden = true; };
+  $("photoView").onclick = () => showPhoto(photoAt + 1);
   $("gate").onclick = () => enterFromGate(true);
   $("intro").onclick = () => Intro.playing && Intro.skip();
 
@@ -664,6 +673,14 @@
     Sfx.unlock();
     if (Intro.playing) { Intro.skip(); e.preventDefault(); return; }
     if (!$("webApp").hidden) return; // keys belong to the web app; Back is handled natively
+    if (!$("photoView").hidden && (KEYS[e.key] || e.key === "Enter" || e.key === " ")) {
+      e.preventDefault(); // the open photo keeps the keys: nothing moves or opens behind it
+      if (e.repeat) return;
+      if (e.key === "ArrowLeft") showPhoto(photoAt - 1);
+      else if (e.key === "ArrowRight") showPhoto(Math.min(photoAt + 1, photos.length - 1));
+      else if (!KEYS[e.key]) showPhoto(photoAt + 1);
+      return;
+    }
     if (KEYS[e.key]) { move(KEYS[e.key]); e.preventDefault(); }
     else if (e.key === "Escape" || e.key === "Backspace") { window.onBackKey(); e.preventDefault(); }
     else if (e.key === "m") switchTheme(); // desktop preview stand-in for the Menu button

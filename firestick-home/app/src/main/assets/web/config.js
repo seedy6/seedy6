@@ -45,7 +45,7 @@ window.HOME_CONFIG = {
   },
 
   // A photo shown as a round tile at the far end of the apps row. Set to null to remove it.
-  photoTile: { tile: "photos/special-tile.jpg", full: "photos/special-full.jpg" },
+  photoTile: { tile: "photos/special-tile.jpg", full: ["photos/special-full.jpg", "photos/special-full-2.jpg"] },
 
   // Web apps (for example from the Mac mini) opened full-screen on the TV; Back returns home.
   // A tile only appears once its url is set.
