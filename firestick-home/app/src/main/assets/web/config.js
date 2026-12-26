@@ -52,9 +52,11 @@ window.HOME_CONFIG = {
   webApps: [
     { label: "Tekken", subtitle: "Watch · Lab · Scrolls", url: "https://tekken.islampoems.com", style: "tekken" },
     { label: "Munajat", subtitle: "Duas", url: "https://munajatlog.vercel.app" },
-    // Only while the holiday Mac shares it: its address on each of the two Wi-Fi networks.
-    { label: "Beach Finds", subtitle: "Yesterday · Today", urls: ["http://10.40.37.94:8080", "http://192.168.1.110:8080"],
-      offline: "Can't find the Mac. Put the TV and the Mac on the same Wi-Fi." }
+    // The first address that answers: the holiday Mac on each of its two Wi-Fi networks,
+    // then the Mac mini at home and over Tailscale.
+    { label: "Beach Finds", subtitle: "Yesterday · Today", urls: ["http://10.40.37.94:8080", "http://192.168.1.110:8080",
+      "http://192.168.0.224:4380", "http://100.84.1.18:4380"],
+      offline: "Can't find the shows. Use the same Wi-Fi as the Mac, or turn on Tailscale." }
   ],
 
   // Kept out of the apps row when onlyPinnedApps is false (they still appear under All apps).
