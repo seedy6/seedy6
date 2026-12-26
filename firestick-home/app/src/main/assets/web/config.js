@@ -52,7 +52,9 @@ window.HOME_CONFIG = {
   webApps: [
     { label: "Tekken", subtitle: "Watch · Lab · Scrolls", url: "https://tekken.islampoems.com", style: "tekken" },
     { label: "Munajat", subtitle: "Duas", url: "https://munajatlog.vercel.app" },
-    { label: "Beach Finds", subtitle: "Yesterday · Today", url: "http://192.168.1.110:8080" } // only while the holiday Mac shares it
+    // Only while the holiday Mac shares it: its address on each of the two Wi-Fi networks.
+    { label: "Beach Finds", subtitle: "Yesterday · Today", urls: ["http://10.40.37.94:8080", "http://192.168.1.110:8080"],
+      offline: "Can't find the Mac. Put the TV and the Mac on the same Wi-Fi." }
   ],
 
   // Kept out of the apps row when onlyPinnedApps is false (they still appear under All apps).

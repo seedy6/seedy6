@@ -492,13 +492,32 @@
     b.className = "tile web focusable" + (app.style ? " " + app.style : "");
     b.innerHTML = `<span class="w-name">${esc(app.label)}</span><span class="w-sub">${esc(app.subtitle || "")}</span>` +
       `<span class="label">${esc(app.label)}</span>`;
-    b.onclick = () => {
-      Sfx.select();
-      if (onDevice && typeof native.openWeb === "function") native.openWeb(app.url); // TV browser
-      else if (onDevice) openWebApp(app); // older app versions: open in a frame
+    const open = (url) => {
+      if (onDevice && typeof native.openWeb === "function") native.openWeb(url); // TV browser
+      else if (onDevice) openWebApp({ ...app, url }); // older app versions: open in a frame
       else toast(`On the TV this opens ${app.label} full-screen`);
     };
+    let looking = false;
+    b.onclick = () => {
+      Sfx.select();
+      if (!app.urls) return open(app.url);
+      if (looking) return;
+      looking = true;
+      firstReachable(app.urls)
+        .then(open, () => toast(app.offline || `Couldn't reach ${app.label}`, 8000))
+        .then(() => { looking = false; });
+    };
     return b;
+  }
+  // The first of these addresses that answers (a computer that is on one of several Wi-Fi networks).
+  function firstReachable(urls, wait = 6000) {
+    return new Promise((found, none) => {
+      const timer = setTimeout(none, wait);
+      let left = urls.length;
+      urls.forEach((url) => fetch(url, { mode: "no-cors", cache: "no-store" }).then(
+        () => { clearTimeout(timer); found(url); },
+        () => { if (--left === 0) { clearTimeout(timer); none(); } }));
+    });
   }
   // A photo as a round tile at the far end of the apps row; selecting it shows it full-screen.
   function addPhotoTile(row) {
@@ -538,7 +557,7 @@
     // Fall back to other apps if none of the pinned ones are installed, so the row is never empty.
     const shown = config.onlyPinnedApps && pinned.length ? pinned : [...pinned, ...rest];
     shown.slice(0, 8).forEach((a) => row.appendChild(appTile(a)));
-    (config.webApps || []).filter((w) => w.url).forEach((w) => row.appendChild(webTile(w)));
+    (config.webApps || []).filter((w) => w.url || w.urls).forEach((w) => row.appendChild(webTile(w)));
     row.appendChild(utilTile("grid", "All apps", openDrawer));
     row.appendChild(utilTile("theme", "Theme", switchTheme));
     row.appendChild(utilTile("replay", "Replay intro", playIntro));
